@@ -82,6 +82,7 @@ export class ActionEngine {
     this.particles = [];
     this.popups = [];
     this.shockwaves = [];
+    this.hitSparks = [];
     this.coins = [];
 
     this.waterIdx = 0;
@@ -1922,6 +1923,19 @@ export class ActionEngine {
       if (h.state === 'shoot') {
         h.x += h.vx * rawDt;
         h.y += h.vy * rawDt;
+        // v92 鱼叉高速破水空化气泡尾迹（蓄力为鎏金星芒，普通为清透青白气泡！）
+        if (Math.random() < (h.charged ? 0.85 : 0.45)) {
+          this.particles.push({
+            x: h.x + (Math.random() - 0.5) * 6,
+            y: h.y + (Math.random() - 0.5) * 6,
+            vx: -h.vx * 0.08 + (Math.random() - 0.5) * 24,
+            vy: -h.vy * 0.08 - 18,
+            r: h.charged ? 2.4 + Math.random() * 2.6 : 1.5 + Math.random() * 1.8,
+            color: h.charged ? 'rgba(255, 228, 134, 0.85)' : 'rgba(182, 250, 245, 0.62)',
+            life: h.charged ? 0.36 : 0.28,
+            maxLife: h.charged ? 0.36 : 0.28,
+          });
+        }
         const dist = Math.hypot(h.x - d.x, h.y - d.y);
         if (dist > h.maxLen || h.x < 12 || h.x > this.w - 12 || h.y < this.waterY + 8 || h.y > this.worldH - 12) {
           h.state = 'reel';
@@ -1939,6 +1953,7 @@ export class ActionEngine {
         }
         // 命中 Boss
         if (this.boss && Math.hypot(this.boss.x - h.x, this.boss.y - h.y) < this.boss.radius + 14) {
+          this.hitSparks.push({ x: h.x, y: h.y, angle: h.angle, life: 0.24, maxLife: 0.24, color: '#ffe078', size: h.charged ? 64 : 44 });
           this._hitBoss(h.x, h.y, h.charged);
           h.state = 'reel';
           continue;
@@ -1989,6 +2004,7 @@ export class ActionEngine {
               h.caught = e;
               h.state = 'reel';
               this.hitStop = 0.03;
+              this.hitSparks.push({ x: e.x, y: e.y, angle: h.angle, life: 0.22, maxLife: 0.22, color: h.charged || e.kind === 'relic' || e.kind === 'clue' ? '#ffe078' : '#8ef7ee', size: h.charged ? 52 : 34 });
               this.spawnSplash(e.x, e.y, 16, '#8ff7ee');
               break;
             }
@@ -2173,6 +2189,29 @@ export class ActionEngine {
       s.r += (s.maxR - s.r) * Math.min(1, rawDt * 7.5);
       s.alpha -= rawDt * 1.9;
       if (s.alpha <= 0) this.shockwaves.splice(i, 1);
+    }
+    // v92 黑帝斯式命中金光斩裂更新 + 林川提灯靠近文物/证物唤醒浮升荧光金尘！
+    for (let i = this.hitSparks.length - 1; i >= 0; i--) {
+      this.hitSparks[i].life -= rawDt;
+      if (this.hitSparks[i].life <= 0) this.hitSparks.splice(i, 1);
+    }
+    if (this.running && Math.random() < 0.28) {
+      for (const e of this.entities) {
+        if (e.caught || (e.kind !== 'relic' && e.kind !== 'clue')) continue;
+        if (Math.hypot(e.x - d.x, e.y - d.y) < 220) {
+          this.particles.push({
+            x: e.x + (Math.random() - 0.5) * 34,
+            y: e.y + (Math.random() - 0.5) * 18,
+            vx: (Math.random() - 0.5) * 16,
+            vy: -26 - Math.random() * 24,
+            r: 1.8 + Math.random() * 2.0,
+            color: e.kind === 'clue' ? '#ff9e78' : '#ffe294',
+            life: 0.75,
+            maxLife: 0.75,
+          });
+          break;
+        }
+      }
     }
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const p = this.popups[i];
@@ -2676,6 +2715,25 @@ export class ActionEngine {
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // v92 黑帝斯式命中金光十字斩裂火花
+    for (const sp of this.hitSparks) {
+      const a = Math.max(0, sp.life / sp.maxLife);
+      const len = sp.size * (1.25 - a * 0.4);
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(sp.angle);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = sp.color;
+      ctx.lineWidth = 3.2 * a;
+      ctx.beginPath();
+      ctx.moveTo(-len, 0);
+      ctx.lineTo(len, 0);
+      ctx.moveTo(0, -len * 0.55);
+      ctx.lineTo(0, len * 0.55);
       ctx.stroke();
       ctx.restore();
     }

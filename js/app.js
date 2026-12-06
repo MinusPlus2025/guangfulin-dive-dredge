@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=91';
+import { ActionEngine } from './engine.js?v=92';
 import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=91';
 
@@ -1040,6 +1040,19 @@ function showFinale() {
   if (badges.length === 0) badges.push('◈ 云间夜航初探');
   $('finaleBadges').innerHTML = badges.map((b) => `<span class="ach-badge">${b}</span>`).join('');
 
+  // v92 本地荣誉殿堂持久化（记录历史最高纹银、最佳结局与通关次数，二周目主界面优雅展示）
+  try {
+    const prev = JSON.parse(localStorage.getItem('guangfulin_records_v1') || '{}');
+    const rec = {
+      bestScore: Math.max(prev.bestScore || 0, s),
+      bestEnding: (s >= (prev.bestScore || 0) || !prev.bestEnding) ? ending.title : prev.bestEnding,
+      bestClues: Math.max(prev.bestClues || 0, engine.cluesFound.size),
+      runs: (prev.runs || 0) + 1,
+    };
+    localStorage.setItem('guangfulin_records_v1', JSON.stringify(rec));
+    renderTitleHallOfFame();
+  } catch {}
+
   $('finaleOverlay').classList.remove('hidden');
   audio.playSynergy();
 }
@@ -1155,10 +1168,42 @@ document.querySelectorAll('.pier-hotspot, .tool-btn, .btn-cta').forEach((el) => 
 });
 applyLanguage();
 
-// 键鼠顶级动作操控：WASD 自由潜游 / 左键 360° 鱼叉(长按蓄力) / 空格或右键 无敌冲刺闪避 / Q 撒网 / E 凝神慢镜
+function renderTitleHallOfFame() {
+  const el = $('titleRecordPill');
+  if (!el) return;
+  try {
+    const rec = JSON.parse(localStorage.getItem('guangfulin_records_v1') || 'null');
+    if (!rec || !rec.runs) { el.classList.add('hidden'); return; }
+    el.textContent = getLang() === 'en'
+      ? `🏆 Hall of Fame · Best ${rec.bestScore} Ag · Evidence ${rec.bestClues}/4 · ${rec.runs} Run(s)`
+      : `🏆 云间荣誉殿堂 · 最高 ${rec.bestScore}两 · 铁证 ${rec.bestClues}/4 · 「${rec.bestEnding}」`;
+    el.classList.remove('hidden');
+  } catch {
+    el.classList.add('hidden');
+  }
+}
+renderTitleHallOfFame();
+
+// 键鼠顶级动作操控：WASD 自由潜游 / 左键 360° 鱼叉(长按蓄力) / 空格或右键 无敌冲刺闪避 / Q 撒网 / E 凝神慢镜 / F 青玉声呐 / J 志略 / M 静音 / Esc 关弹窗
 window.addEventListener('keydown', (e) => {
+  if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
   const k = e.key.toLowerCase();
   engine.keys[k] = true;
+  if (e.key === 'Escape') {
+    if (!$('journalOverlay').classList.contains('hidden')) { $('btnCloseJournal')?.click(); return; }
+    if (!$('museumOverlay').classList.contains('hidden')) { $('btnCloseMuseum')?.click(); return; }
+    if (!$('guideOverlay').classList.contains('hidden')) { $('btnCloseGuide')?.click(); return; }
+    if (!$('dockDrawer').classList.contains('hidden')) { closeDockDrawer(); return; }
+  }
+  if (k === 'm' && !e.repeat) {
+    $('btnMute')?.click();
+    return;
+  }
+  if (k === 'j' && !e.repeat && $('titleOverlay').classList.contains('hidden') && $('vnOverlay').classList.contains('hidden')) {
+    if (!$('journalOverlay').classList.contains('hidden')) $('btnCloseJournal')?.click();
+    else openJournal();
+    return;
+  }
   if (e.code === 'Space' && engine.running && !e.repeat) {
     e.preventDefault();
     engine.triggerDash();
