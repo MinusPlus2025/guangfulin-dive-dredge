@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=51';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, resolveTrueEnding } from './story.js?v=47';
-import { ActionEngine } from './engine.js?v=77';
+import { ActionEngine } from './engine.js?v=80';
 import { DredgeAudio } from './audio.js?v=77';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
 
@@ -231,19 +231,36 @@ function closeVN() {
 }
 
 let calloutTimer = null;
+let calloutTypeTimer = null;
 function showLiveCallout(speakerId, text, histTag = '') {
   const ch = CHARACTERS[speakerId] || CHARACTERS.linchuan;
   const isEn = getLang() === 'en';
   const chEn = isEn ? CHARACTERS_EN[ch.id] : null;
   audio.playCharacterMotif(ch.id);
+  // v80 角色剧情语音联动（沈伯/苏晚晴/顾清远出场低语，强化视听叙事代入感）
+  const voMap = { shenbo: 'shenbo', suwanqing: 'su', guqingyuan: 'gu' };
+  if (voMap[ch.id] && audio.playVoice) audio.playVoice(voMap[ch.id], 0.56);
   $('lcAvatar').src = ch.avatar;
   $('lcName').textContent = chEn ? chEn.name : ch.name;
   $('lcName').style.color = ch.color;
   $('lcHistTag').textContent = histTag || (chEn ? chEn.role : ch.role);
-  $('lcText').textContent = text;
-  $('liveCallout').classList.remove('hidden');
+  const lcTextEl = $('lcText');
+  clearInterval(calloutTypeTimer);
+  lcTextEl.textContent = '';
+  let idx = 0;
+  const full = String(text || '');
+  calloutTypeTimer = setInterval(() => {
+    idx += 2;
+    lcTextEl.textContent = full.slice(0, idx);
+    if (idx >= full.length) clearInterval(calloutTypeTimer);
+  }, 24);
+  const box = $('liveCallout');
+  box.classList.remove('hidden');
+  box.style.animation = 'none';
+  void box.offsetWidth;
+  box.style.animation = '';
   clearTimeout(calloutTimer);
-  calloutTimer = setTimeout(() => $('liveCallout').classList.add('hidden'), 6500);
+  calloutTimer = setTimeout(() => box.classList.add('hidden'), 6800);
 }
 
 $('btnNextVN').addEventListener('click', () => {

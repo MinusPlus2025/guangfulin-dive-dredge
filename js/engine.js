@@ -2049,37 +2049,80 @@ export class ActionEngine {
     // 中景/海底 22 株多节 S 形随波摇曳水草（随 4 大水域变色，且会受林川潜游与鼠标水流物理推弯！）
     this._drawSeabedKelp(ctx, W, wy, biome);
 
-    // 四大水域专属丁达尔光柱 + 水面下方动态交织波光焦散网（Caustic Shimmer Web）
+    // v80 电影级柔边羽毛丁达尔体积光柱（零硬边条纹！）+ 水面弯月面折射倒影 + 四大水域专属叙事氛围粒子
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 7; i++) {
-      const rx = W * (0.06 + i * 0.145) + Math.sin(this.time * 0.65 + i * 1.1) * 32;
-      const rayGrad = ctx.createLinearGradient(rx, wy, rx + 85, wy + 560);
-      rayGrad.addColorStop(0, biome.ray);
-      rayGrad.addColorStop(0.55, biome.caustic || 'rgba(140, 240, 232, 0.07)');
-      rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = rayGrad;
+    for (let i = 0; i < 6; i++) {
+      const rx = W * (0.08 + i * 0.165) + Math.sin(this.time * 0.45 + i * 1.3) * 38;
+      const bw = 95 + (i % 3) * 38;
+      const bh = 540 + (i % 2) * 120;
+      const breathe = 0.72 + 0.28 * Math.sin(this.time * 0.9 + i * 1.7);
+      ctx.save();
+      ctx.translate(rx, wy - 6);
+      ctx.rotate(0.16 + Math.sin(this.time * 0.35 + i) * 0.035);
+      ctx.globalAlpha = breathe * 0.58;
+      // 水平羽化渐变（左右边缘彻底透明，消除硬条纹感！）
+      const hGrad = ctx.createLinearGradient(-bw, 0, bw, 0);
+      hGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      hGrad.addColorStop(0.32, biome.caustic || 'rgba(140, 240, 232, 0.08)');
+      hGrad.addColorStop(0.5, biome.ray);
+      hGrad.addColorStop(0.68, biome.caustic || 'rgba(140, 240, 232, 0.08)');
+      hGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = hGrad;
       ctx.beginPath();
-      ctx.moveTo(rx - 32, wy);
-      ctx.lineTo(rx + 32, wy);
-      ctx.lineTo(rx + 135, wy + 560);
-      ctx.lineTo(rx - 12, wy + 560);
+      ctx.moveTo(-bw * 0.55, 0);
+      ctx.lineTo(bw * 0.55, 0);
+      ctx.lineTo(bw * 1.15, bh);
+      ctx.lineTo(-bw * 1.15, bh);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
-    // 动态闪烁的水下焦散折射光丝（浅中层 16m 内像真实阳光穿透江面！）
-    ctx.strokeStyle = biome.caustic || 'rgba(170, 252, 242, 0.14)';
-    ctx.lineWidth = 2.0;
-    for (let c = 0; c < 5; c++) {
-      const cy = wy + 34 + c * 62;
+    // 顶部水面折射弯月面微光 + 乌篷船灯水下柔波倒影
+    const surfMeniscus = ctx.createLinearGradient(0, wy, 0, wy + 52);
+    surfMeniscus.addColorStop(0, 'rgba(175, 248, 240, 0.22)');
+    surfMeniscus.addColorStop(0.35, 'rgba(110, 210, 206, 0.08)');
+    surfMeniscus.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = surfMeniscus;
+    ctx.fillRect(0, wy, W, 52);
+    const boatGlowX = this.boat.x + 28;
+    const boatRef = ctx.createRadialGradient(boatGlowX, wy + 12, 4, boatGlowX, wy + 28, 125);
+    boatRef.addColorStop(0, 'rgba(255, 214, 124, 0.28)');
+    boatRef.addColorStop(0.5, 'rgba(255, 184, 86, 0.09)');
+    boatRef.addColorStop(1, 'rgba(255, 170, 60, 0)');
+    ctx.fillStyle = boatRef;
+    ctx.beginPath();
+    ctx.ellipse(boatGlowX, wy + 20, 125, 42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 四大水域专属水下叙事氛围微尘（仓城暖金灯屑 / 秀野碧翠水珠 / 广富林玉青古尘 / 佘山星辉微芒）
+    const moteCol = this.waterIdx === 0 ? '255, 218, 132' : this.waterIdx === 1 ? '122, 255, 232' : this.waterIdx === 2 ? '132, 224, 255' : '226, 192, 255';
+    for (let k = 0; k < 28; k++) {
+      const mx = ((k * 137.5 + Math.sin(this.time * 0.5 + k) * 44 + this.time * (this.waterIdx === 1 ? 36 : 8)) % W + W) % W;
+      const my = wy + 30 + ((k * 89.3 - this.time * (10 + (k % 4) * 4)) % (this.worldH - wy - 60) + (this.worldH - wy - 60)) % (this.worldH - wy - 60);
+      const ma = 0.18 + 0.36 * Math.max(0, Math.sin(this.time * 2.1 + k * 1.4));
+      const mr = 1.6 + (k % 3) * 1.1;
+      ctx.fillStyle = `rgba(${moteCol}, ${ma.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 动态闪烁的水下焦散折射光丝（柔化透明度，自然穿透江面）
+    ctx.strokeStyle = biome.caustic || 'rgba(170, 252, 242, 0.11)';
+    ctx.lineWidth = 1.6;
+    for (let c = 0; c < 4; c++) {
+      const cy = wy + 28 + c * 68;
+      ctx.globalAlpha = 0.72 - c * 0.15;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 36) {
-        const y = cy + Math.sin(x * 0.018 + this.time * (1.8 + c * 0.25) + c) * 14 + Math.cos(x * 0.032 - this.time * 1.4) * 6;
+        const y = cy + Math.sin(x * 0.018 + this.time * (1.6 + c * 0.22) + c) * 12 + Math.cos(x * 0.032 - this.time * 1.3) * 5;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     // 秀野秘潭专属：横向高速急流银丝！
     if (biome.currentLines) {
@@ -2460,8 +2503,9 @@ export class ActionEngine {
     }
     ctx.restore();
 
-    // v77 深度地标电影级鎏金浮现条（初入 20m/30m/40m 时优雅渐入，不遮挡操作）
-    if (this.depthBanner && this.depthBanner.timer > 0) {
+    // v80 深度地标电影级鎏金浮现条（严格避让开场夜幕标题，永不重叠！）
+    const titleBusy = this.sceneTitleCard && this.sceneTitleCard.timer > 0.25;
+    if (this.depthBanner && this.depthBanner.timer > 0 && !titleBusy) {
       const a = Math.min(1, this.depthBanner.timer * 1.4, (2.7 - this.depthBanner.timer + 0.35) * 2.2);
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, a));
@@ -3186,14 +3230,17 @@ export class ActionEngine {
       const isEn = getLang() === 'en';
       const rName = isEn ? (RELIC_NAMES_EN[e.relicId] || e.name) : e.name;
       const lbl = isEn ? `${rName} · ${e.value}` : `${rName} · ${e.value}两`;
-      ctx.fillStyle = 'rgba(6, 14, 20, 0.78)';
+      ctx.fillStyle = 'rgba(5, 13, 20, 0.84)';
+      ctx.strokeStyle = 'rgba(246, 209, 126, 0.52)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(-58, r + 6, 116, 18, 4);
+      ctx.roundRect(-62, r + 6, 124, 20, 5);
       ctx.fill();
-      ctx.fillStyle = '#ffe594';
-      ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
+      ctx.stroke();
+      ctx.fillStyle = '#ffe7a0';
+      ctx.font = '600 10.5px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(lbl, 0, r + 18);
+      ctx.fillText(lbl, 0, r + 19);
     }
     ctx.restore();
   }
