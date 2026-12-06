@@ -154,7 +154,7 @@ export class DredgeAudio {
       .then((buf) => {
         map.set(key, buf);
         if (cacheKey === `bgm:${this.mode}` && this.started && !this.currentSource) {
-          this._playStoryCue(this.mode, this.mode === 'cutscene' ? 11 : 9, false);
+          this._playStoryCue(this.mode, 30, true, this.mode === 'cutscene' ? 0.68 : 0.74);
         }
         return buf;
       })
@@ -194,7 +194,7 @@ export class DredgeAudio {
   startBGM() {
     this.unlock();
     this.started = true;
-    this._playStoryCue(this.mode, 10, false);
+    this._playStoryCue(this.mode, 30, true, this.mode === 'cutscene' ? 0.68 : 0.74);
   }
 
   // 切换剧情段落：先奏响该水域专属「听觉地标签名音」，再柔化渐入 13 秒主题乐句，随后优雅留白呼吸！
@@ -288,26 +288,26 @@ export class DredgeAudio {
     if (!this.ctx || !this.masterFilter) return;
     const now = this.ctx.currentTime;
 
-    // 随下潜深度自然收窄水下音场，并实时在水面夜虫船声 ↔ 深渊潜游水流气泡间平滑过渡！
-    const depthCutoff = Math.max(1600, 16000 - Math.pow(Math.max(0, Math.min(1, depth)), 1.3) * 14000);
-    const targetFreq = bulletTime ? 540 : depthCutoff;
+    // 随下潜深度自然收窄水下音场（最低保留 3800Hz 通透度，保证 ElevenLabs 原声洞箫/古筝/二胡在深渊依然清澈震撼！）
+    const depthCutoff = Math.max(3800, 16000 - Math.pow(Math.max(0, Math.min(1, depth)), 1.3) * 11800);
+    const targetFreq = bulletTime ? 720 : depthCutoff;
     this.masterFilter.frequency.setTargetAtTime(targetFreq, now, bulletTime ? 0.06 : 0.22);
     if (bulletTime && !prevBT) this.playBulletTimeDrop();
     this._updateAmbienceMix();
 
-    // 首次潜入 25m+ 广富林深渊：触发 1 声空灵青铜编钟短叹（不循环！）
+    // 首次潜入 25m+ 广富林深渊：叠加 1 声空灵古铜钟回响（不打断正在循环的电影级原声！）
     if (depth >= 0.52 && !this.deepBellPlayed && !boss) {
       this.deepBellPlayed = true;
-      this._playStoryCue('act3', 6.5, false, 0.52);
+      this._playSfxBuffer('gong', 0.36, 0.72);
     }
 
-    // Boss 现身：战乐渐入；Boss 击败或消失：2 秒渐出归于宁静！
+    // Boss 现身：切换战鼓 Boss 原声；Boss 击败或离开：无缝淡回当前水域原声！
     if (boss && !this.bossMusicActive) {
       this.bossMusicActive = true;
-      this._playStoryCue('act4', 24, true, 0.62);
+      this._playStoryCue('act4', 30, true, 0.78);
     } else if (!boss && this.bossMusicActive) {
       this.bossMusicActive = false;
-      this._stopCurrentCue(2.0);
+      this._playStoryCue(this.mode, 30, true, 0.72);
     }
   }
 
@@ -668,5 +668,25 @@ export class DredgeAudio {
   playCoin() {
     if (!this.ctx || this.muted) return;
     this._playSfxBuffer('coin', 0.74, 0.94 + Math.random() * 0.12);
+  }
+
+  // v77 低氧 (<25%) 水下柔和双拍心跳（lub-dub），强化撤离回船生死张力
+  playLowO2Heartbeat() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const thump = (t, f0, f1, peak) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, t);
+      osc.frequency.exponentialRampToValueAtTime(f1, t + 0.14);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(t); osc.stop(t + 0.2);
+    };
+    thump(now, 64, 38, 0.24);
+    thump(now + 0.18, 54, 32, 0.17);
   }
 }

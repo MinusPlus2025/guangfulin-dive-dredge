@@ -114,6 +114,9 @@ export class ActionEngine {
     this.activeEvent = null;
     this.eventTriggered = false;
     this.eventBanner = { text: '', timer: 0 };
+    this.depthZonesReached = new Set();
+    this.depthBanner = { title: '', sub: '', timer: 0 };
+    this.o2BeatCd = 0;
     this.lightningFlash = 0;
 
     this.bounty = null;
@@ -316,6 +319,9 @@ export class ActionEngine {
     this.activeEvent = null;
     this.eventTriggered = false;
     this.eventBanner = { text: '', timer: 0 };
+    this.depthZonesReached = new Set();
+    this.depthBanner = { title: '', sub: '', timer: 0 };
+    this.o2BeatCd = 0;
     this.lightningFlash = 0;
     this.boss = null;
     this.bossSpawned = false;
@@ -1432,8 +1438,32 @@ export class ActionEngine {
       if (this.feverTimer <= 0) this.fever = false;
     }
 
-    // 实时深度（0..1）驱动水下音色沉浸感！
+    // 实时深度（0..1）驱动水下音色沉浸感 + v77 深度地标电影浮现 + 低氧心跳
     const depthRatio = Math.max(0, Math.min(1, (this.diver.y - this.waterY) / (this.worldH - this.waterY)));
+    const depthM = Math.round(depthRatio * 48);
+    if (this.depthBanner && this.depthBanner.timer > 0) this.depthBanner.timer -= rawDt;
+    if (this.depthZonesReached) {
+      const isEn = getLang() === 'en';
+      if (depthM >= 20 && !this.depthZonesReached.has(20)) {
+        this.depthZonesReached.add(20);
+        this.depthBanner = { title: isEn ? '20m · ANCIENT FERRY RUINS' : '20m · 古渡遗址层', sub: isEn ? 'Ming-Qing Canal Relics & Bass Shoals' : '明清漕运古渡 · 四鳃鲈群巡游带', timer: 2.5 };
+      } else if (depthM >= 30 && !this.depthZonesReached.has(30)) {
+        this.depthZonesReached.add(30);
+        this.depthBanner = { title: isEn ? '30m · GUANGFULIN SUNKEN ABYSS' : '30m · 广富林沉城深渊', sub: isEn ? '4,000-Year Root of Shanghai' : '四千年上海之根 · 沉水牌坊遗址', timer: 2.7 };
+      } else if (depthM >= 40 && !this.depthZonesReached.has(40)) {
+        this.depthZonesReached.add(40);
+        this.depthBanner = { title: isEn ? '40m · DEEP RELIC VAULT' : '40m · 暗渊重宝区', sub: isEn ? 'Liangzhu Jade & High-Value Treasures' : '良渚神徽玉琮 · 高危深渊重宝', timer: 2.7 };
+      }
+    }
+    if (this.diver.o2 / this.diver.maxO2 < 0.25) {
+      this.o2BeatCd = (this.o2BeatCd || 0) - rawDt;
+      if (this.o2BeatCd <= 0) {
+        this.audio.playLowO2Heartbeat?.();
+        this.o2BeatCd = 0.88;
+      }
+    } else {
+      this.o2BeatCd = 0;
+    }
     if (this.audio.setDynamicState) {
       this.audio.setDynamicState({
         boss: !!this.boss,
@@ -2429,6 +2459,31 @@ export class ActionEngine {
       ctx.fillRect(0, 0, W, H);
     }
     ctx.restore();
+
+    // v77 深度地标电影级鎏金浮现条（初入 20m/30m/40m 时优雅渐入，不遮挡操作）
+    if (this.depthBanner && this.depthBanner.timer > 0) {
+      const a = Math.min(1, this.depthBanner.timer * 1.4, (2.7 - this.depthBanner.timer + 0.35) * 2.2);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      const by = 114;
+      const lg = ctx.createLinearGradient(W * 0.5 - 210, by, W * 0.5 + 210, by);
+      lg.addColorStop(0, 'rgba(246, 209, 126, 0)');
+      lg.addColorStop(0.5, 'rgba(246, 209, 126, 0.72)');
+      lg.addColorStop(1, 'rgba(246, 209, 126, 0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(W * 0.5 - 210, by + 16, 420, 1.5);
+      ctx.textAlign = 'center';
+      ctx.font = '800 22px "Songti SC", "STSong", serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(4, 10, 16, 0.86)';
+      ctx.strokeText(`✦  ${this.depthBanner.title}  ✦`, W * 0.5, by + 6);
+      ctx.fillStyle = '#f8dea0';
+      ctx.fillText(`✦  ${this.depthBanner.title}  ✦`, W * 0.5, by + 6);
+      ctx.font = '500 13px "PingFang SC", sans-serif';
+      ctx.fillStyle = 'rgba(182, 240, 232, 0.92)';
+      ctx.fillText(this.depthBanner.sub, W * 0.5, by + 35);
+      ctx.restore();
+    }
 
     // 低氧心跳红晕警报 (< 28% O₂)
     const o2Ratio = this.diver.o2 / this.diver.maxO2;
