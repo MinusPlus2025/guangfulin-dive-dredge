@@ -174,7 +174,7 @@ export class ActionEngine {
       phase: Math.random() * 6.28,
     }));
 
-    // 贴合前景视差的摇曳水草剪影（景深层次！）
+    // 贴合前景视差的摇曳水草剪影 + 22 株世界空间多节随水流与鼠标/潜游摆动的真实水底水草群！
     this.kelp = [
       { x: 0.02, h: 210, sway: 1.1, phase: 0.2 },
       { x: 0.055, h: 155, sway: 1.4, phase: 1.5 },
@@ -183,6 +183,15 @@ export class ActionEngine {
       { x: 0.945, h: 175, sway: 1.5, phase: 2.1 },
       { x: 0.98, h: 230, sway: 1.0, phase: 3.4 },
     ];
+    this.seabedKelp = Array.from({ length: 22 }, (_, i) => ({
+      rx: 0.04 + (i / 21) * 0.92 + (Math.sin(i * 3.7) * 0.02),
+      ry: i % 3 === 0 ? 0.99 : (i % 3 === 1 ? 0.72 + (i % 4) * 0.05 : 0.44 + (i % 3) * 0.06),
+      h: 72 + (i % 5) * 26,
+      blades: 2 + (i % 3),
+      speed: 1.4 + (i % 4) * 0.35,
+      phase: i * 1.13,
+      bend: 0,
+    }));
     this.diverBubbleAcc = 0;
 
     this.build = this._defaultBuild();
@@ -1919,10 +1928,15 @@ export class ActionEngine {
       const rScale = Math.max((W + 120) / ruinImg.naturalWidth, (this.worldH - wy) / ruinImg.naturalHeight);
       const rw = ruinImg.naturalWidth * rScale;
       const rh = ruinImg.naturalHeight * rScale;
-      // 远景 3D 视差慢速反向位移，与中景文物/鱼群拉开真实空间纵深！
-      ctx.drawImage(ruinImg, (W - rw) * 0.5 - this.parallaxX * 0.85, wy + (this.worldH - wy - rh) * 0.5, rw, rh);
+      // 远景 3D 视差慢速反向位移 + 柔和江水流动呼吸起伏，让四座水底世界真正“活”在水流中！
+      const waterDriftX = Math.sin(this.time * 0.48) * 10;
+      const waterDriftY = Math.cos(this.time * 0.38) * 6;
+      ctx.drawImage(ruinImg, (W - rw) * 0.5 - this.parallaxX * 0.85 + waterDriftX, wy + (this.worldH - wy - rh) * 0.5 + waterDriftY, rw, rh);
       ctx.restore();
     }
+
+    // 中景/海底 22 株多节 S 形随波摇曳水草（随 4 大水域变色，且会受林川潜游与鼠标水流物理推弯！）
+    this._drawSeabedKelp(ctx, W, wy, biome);
 
     // 四大水域专属丁达尔光柱
     ctx.save();
@@ -2838,18 +2852,80 @@ export class ActionEngine {
     return dDiver < 195 || dMouse < 125;
   }
 
+  _drawSeabedKelp(ctx, W, wy, biome) {
+    const deep = this.worldH - wy;
+    const isRapid = !!biome.currentLines;
+    const baseColors = [
+      'rgba(32, 74, 58, 0.52)',  // 仓城暖绿水草
+      'rgba(18, 108, 92, 0.58)', // 秀野碧翠长水草
+      'rgba(18, 66, 94, 0.52)',  // 广富林幽蓝水草
+      'rgba(52, 42, 88, 0.52)',  // 佘山紫金深渊水草
+    ];
+    const strokeCol = baseColors[this.waterIdx] || baseColors[0];
+    const wxMouse = this.mouse.x;
+    const wyMouse = this.mouse.y + this.cameraY;
+
+    ctx.save();
+    for (const k of this.seabedKelp) {
+      const x0 = k.rx * W;
+      const y0 = wy + k.ry * deep;
+      // 鼠标划水或林川游近时产生真实物理推弯！
+      let targetBend = isRapid ? 26 : 0;
+      const dm = Math.hypot(wxMouse - x0, wyMouse - (y0 - k.h * 0.5));
+      if (dm < 110) targetBend += ((x0 - wxMouse) / Math.max(12, dm)) * (1 - dm / 110) * 34;
+      if (this.running) {
+        const dd = Math.hypot(this.diver.x - x0, this.diver.y - (y0 - k.h * 0.5));
+        if (dd < 120) targetBend += ((x0 - this.diver.x) / Math.max(12, dd)) * (1 - dd / 120) * 38;
+      }
+      k.bend += (targetBend - k.bend) * 0.08;
+
+      for (let b = 0; b < k.blades; b++) {
+        const bx = x0 + (b - (k.blades - 1) * 0.5) * 11;
+        const bh = k.h * (b === 1 ? 1.0 : 0.78);
+        const spd = k.speed * (isRapid ? 1.85 : 1.0);
+        const sway1 = Math.sin(this.time * spd + k.phase + b * 0.9) * (isRapid ? 18 : 11) + k.bend * 0.45;
+        const sway2 = Math.sin(this.time * spd + k.phase + b * 0.9 + 1.1) * (isRapid ? 32 : 20) + k.bend;
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = b === 1 ? 5.2 : 3.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(bx, y0);
+        ctx.bezierCurveTo(
+          bx + sway1 * 0.6, y0 - bh * 0.35,
+          bx + sway1, y0 - bh * 0.7,
+          bx + sway2, y0 - bh
+        );
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   _drawRelic(ctx, e) {
     const r = e.radius;
+    const bob = Math.sin(this.time * 2.1 + e.phase) * 5.5;
+    const tilt = Math.sin(this.time * 1.45 + e.phase * 1.3) * 0.085;
+    const pulse = 0.88 + Math.sin(this.time * 2.8 + e.phase) * 0.14;
     ctx.save();
-    ctx.translate(e.x, e.y + Math.sin(this.time * 2.0 + e.phase) * 3);
-    const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.1);
-    g.addColorStop(0, `${e.color}55`);
+    ctx.translate(e.x, e.y + bob);
+    const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.25 * pulse);
+    g.addColorStop(0, `${e.color}66`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 2.25 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
+    // 缓慢浮升的微气泡（赋予文物真实水底质感）
+    const bu = (this.time * 0.38 + e.phase) % 1;
+    ctx.strokeStyle = `rgba(195, 252, 246, ${(1 - bu) * 0.55})`;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(Math.sin(this.time * 3 + e.phase) * 8, -r * 0.6 - bu * 36, 1.8 + (1 - bu) * 1.6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.rotate(tilt);
     const cutImg = this.images.get(`assets/sprites/relic_${e.relicId}.png`);
     if (cutImg && cutImg.complete && cutImg.naturalWidth > 0) {
       const sz = r * 2.25;
@@ -2857,6 +2933,22 @@ export class ActionEngine {
       const rh = cutImg.naturalHeight > cutImg.naturalWidth ? sz : sz * (cutImg.naturalHeight / cutImg.naturalWidth);
       ctx.drawImage(cutImg, -rw * 0.5, -rh * 0.5, rw, rh);
     }
+    // 周期性水下古物璀璨星芒高光闪烁！
+    const glint = Math.max(0, Math.sin(this.time * 2.2 + e.phase * 2.1) - 0.72) / 0.28;
+    if (glint > 0.02) {
+      ctx.save();
+      ctx.translate(r * 0.35, -r * 0.35);
+      ctx.globalAlpha = glint * 0.9;
+      ctx.strokeStyle = '#fff5cf';
+      ctx.lineWidth = 1.6;
+      const gl = 6 + glint * 8;
+      ctx.beginPath();
+      ctx.moveTo(-gl, 0); ctx.lineTo(gl, 0);
+      ctx.moveTo(0, -gl); ctx.lineTo(0, gl);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
 
     if (this._nearFocus(e.x, e.y)) {
       const isEn = getLang() === 'en';
@@ -2957,13 +3049,22 @@ export class ActionEngine {
 
   _drawOrb(ctx, e) {
     ctx.save();
-    ctx.translate(e.x, e.y + Math.sin(this.time * 2.5 + e.phase) * 2.5);
+    ctx.translate(e.x, e.y + Math.sin(this.time * 2.4 + e.phase) * 4.5);
+    const ringR = 28 + Math.sin(this.time * 3.2 + e.phase) * 5;
+    ctx.strokeStyle = `rgba(255, 214, 120, ${(0.22 + Math.sin(this.time * 3.2 + e.phase) * 0.14).toFixed(2)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.save();
+    ctx.rotate(Math.sin(this.time * 1.6 + e.phase) * 0.12);
     const img = this.images.get('assets/sprites/sprite_gong.png');
     if (img && img.complete && img.naturalWidth > 0) {
       const gw = 54;
       const gh = gw * (img.naturalHeight / img.naturalWidth);
       ctx.drawImage(img, -gw * 0.5, -gh * 0.5, gw, gh);
     }
+    ctx.restore();
     if (this._nearFocus(e.x, e.y)) {
       ctx.fillStyle = '#ffe594';
       ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
@@ -2975,20 +3076,30 @@ export class ActionEngine {
 
   _drawJelly(ctx, e) {
     ctx.save();
-    ctx.translate(e.x, e.y + Math.sin(this.time * 3.0 + e.phase) * 3);
-    const g = ctx.createRadialGradient(0, -2, 4, 0, -2, 36);
-    g.addColorStop(0, 'rgba(255, 214, 120, 0.55)');
+    ctx.translate(e.x, e.y + Math.sin(this.time * 2.8 + e.phase) * 5.5);
+    const flick = 34 + Math.sin(this.time * 7.5 + e.phase) * 5;
+    const g = ctx.createRadialGradient(0, -2, 4, 0, -2, flick);
+    g.addColorStop(0, 'rgba(255, 220, 128, 0.65)');
     g.addColorStop(1, 'rgba(255, 160, 56, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(0, -2, 36, 0, Math.PI * 2);
+    ctx.arc(0, -2, flick, 0, Math.PI * 2);
     ctx.fill();
+    ctx.save();
+    ctx.rotate(Math.sin(this.time * 1.9 + e.phase) * 0.14);
     const img = this.images.get('assets/sprites/sprite_lantern.png');
     if (img && img.complete && img.naturalWidth > 0) {
       const lw = 58;
       const lh = lw * (img.naturalHeight / img.naturalWidth);
       ctx.drawImage(img, -lw * 0.5, -lh * 0.5, lw, lh);
     }
+    ctx.restore();
+    // 河灯向上飘散的暖金火星微粒
+    const su = (this.time * 0.55 + e.phase) % 1;
+    ctx.fillStyle = `rgba(255, 234, 165, ${(1 - su) * 0.8})`;
+    ctx.beginPath();
+    ctx.arc(Math.sin(this.time * 4 + e.phase) * 10, -14 - su * 28, 2.0 * (1 - su * 0.5), 0, Math.PI * 2);
+    ctx.fill();
     if (this._nearFocus(e.x, e.y)) {
       ctx.fillStyle = '#ffebc2';
       ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
@@ -3000,13 +3111,25 @@ export class ActionEngine {
 
   _drawTurtle(ctx, e) {
     ctx.save();
-    ctx.translate(e.x, e.y);
+    const bob = Math.sin(this.time * 1.5 + (e.phase || 0)) * 2.8;
+    ctx.translate(e.x, e.y + bob);
+    // 铁箍官匣箱缝隐隐透出的鎏金宝光 + 逃逸微气泡
+    const gg = ctx.createRadialGradient(0, 0, 6, 0, 0, 48);
+    gg.addColorStop(0, `rgba(255, 210, 108, ${(0.24 + Math.sin(this.time * 3 + (e.phase || 0)) * 0.12).toFixed(2)})`);
+    gg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.rotate(Math.sin(this.time * 1.1 + (e.phase || 0)) * 0.045);
     const img = this.images.get('assets/sprites/sprite_chest.png');
     if (img && img.complete && img.naturalWidth > 0) {
       const cw = 72;
       const ch = cw * (img.naturalHeight / img.naturalWidth);
       ctx.drawImage(img, -cw * 0.5, -ch * 0.5, cw, ch);
     }
+    ctx.restore();
     if (this._nearFocus(e.x, e.y)) {
       ctx.fillStyle = 'rgba(8, 16, 22, 0.8)';
       ctx.beginPath();
@@ -3022,26 +3145,29 @@ export class ActionEngine {
 
   _drawChest(ctx, e) {
     ctx.save();
-    ctx.translate(e.x, e.y);
+    ctx.translate(e.x, e.y + Math.sin(this.time * 1.8 + (e.phase || 1)) * 3.2);
+    ctx.save();
+    ctx.rotate(Math.sin(this.time * 1.3 + (e.phase || 1)) * 0.05);
     const img = this.images.get('assets/sprites/sprite_chest.png');
     if (img && img.complete && img.naturalWidth > 0) {
       const cw = 64;
       const ch = cw * (img.naturalHeight / img.naturalWidth);
       ctx.drawImage(img, -cw * 0.5, -ch * 0.5, cw, ch);
     }
+    ctx.restore();
     if (this._nearFocus(e.x, e.y)) {
       ctx.fillStyle = '#ffe078';
       ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('官银箱 560两', 0, -32);
+      ctx.fillText(getLang() === 'en' ? 'Silver Coffer 560 Ag' : '官银箱 560两', 0, -32);
     }
     ctx.restore();
   }
 
   _drawTimber(ctx, e) {
     ctx.save();
-    ctx.translate(e.x, e.y);
-    ctx.rotate(Math.sin(this.time * 0.9 + e.phase) * 0.08);
+    ctx.translate(e.x, e.y + Math.sin(this.time * 1.3 + e.phase) * 4.5);
+    ctx.rotate(Math.sin(this.time * 0.95 + e.phase) * 0.11);
     const img = this.images.get('assets/sprites/sprite_timber.png');
     if (img && img.complete && img.naturalWidth > 0) {
       const tw = 96;
