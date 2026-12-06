@@ -5,7 +5,8 @@
 // - Q 键：抛出江南撒网群捕四鳃鲈与补氧荷花河灯；E 键：凝神慢镜精准狙击弱点
 // - 戴夫式氧气 & 渔篓撤离循环：深水打捞装满渔篓，游回水面乌篷船瞬间倾泻变现 + 补满氧气！
 
-import { WATERS, RELICS, BOATS } from './roguelike.js?v=51';
+import { WATERS, RELICS, BOATS } from './roguelike.js?v=89';
+import { CASE_CLUES } from './story.js?v=89';
 import { getLang, RELIC_NAMES_EN } from './i18n.js?v=62';
 
 export class ActionEngine {
@@ -95,6 +96,7 @@ export class ActionEngine {
     this.feverTimer = 0;
     this.relicsCaughtThisRun = 0;
     this.museum = new Set();
+    this.cluesFound = new Set();
 
     this.skillCd = 0;
     this.skillMaxCd = 8;
@@ -293,6 +295,8 @@ export class ActionEngine {
     this.maxCombo = 0;
     this.relicsCaughtThisRun = 0;
     this.museum = new Set();
+    this.cluesFound = new Set();
+    this.cluesFound = new Set();
     this.museumMult = 1.0;
     this.bonusO2 = 0;
     this.boatId = 'wupeng';
@@ -577,6 +581,46 @@ export class ActionEngine {
     }
 
     // 2. 浅中深层游动四鳃鲈与黄金鲈王（秀野秘潭鱼群爆发，广富林侧重文物！）
+    // v89 每片水域必刷 1 件「十二年旧案关键证物」（尚未收集时），推动实机探案剧情！
+    const clueDef = CASE_CLUES.find((c) => c.waterIdx === this.waterIdx);
+    if (clueDef && !this.cluesFound.has(clueDef.id)) {
+      const cpos = findSpot(120, W - 120, wy + deep * 0.42, wy + deep * 0.82, 96);
+      this.entities.push({
+        kind: 'clue',
+        clueId: clueDef.id,
+        name: clueDef.name,
+        x: cpos.x,
+        y: cpos.y,
+        radius: 26,
+        weight: 1.05,
+        value: 320,
+        color: '#ff6e54',
+        vx: 0,
+        phase: Math.random() * Math.PI * 2,
+        caught: false,
+      });
+    }
+    // v89 第 2~4 夜刷新顾清远走私暗船水下暗雷（触碰扣氧，蓄力鱼叉/无敌冲刺可引爆震鱼爆银！）
+    if (this.waterIdx >= 1) {
+      const mineCount = this.waterIdx >= 2 ? 2 : 1;
+      for (let m = 0; m < mineCount; m++) {
+        const mpos = findSpot(130, W - 130, wy + deep * 0.36, wy + deep * 0.78, 120);
+        this.entities.push({
+          kind: 'mine',
+          name: '走私暗船水雷',
+          x: mpos.x,
+          y: mpos.y,
+          radius: 24,
+          weight: 1.0,
+          value: 180,
+          color: '#ff4d3d',
+          vx: 0,
+          phase: m * 2.1,
+          caught: false,
+        });
+      }
+    }
+
     const fishCount = biome.fishCount + (this.weather?.extraKings || 0);
     for (let i = 0; i < fishCount; i++) {
       const isKing = i < biome.kingCount + this.build.extraKingFish + (this.weather?.extraKings || 0);
@@ -817,7 +861,10 @@ export class ActionEngine {
     this.diver.vx = dx * 680;
     this.diver.vy = dy * 680;
     this.diver.dashTimer = 0.22;
-    this.diver.dashCd = 0.75;
+    this.diver.dashCd = +(0.75 * (this.build.dashCdMult || 1)).toFixed(2);
+    if (this.build.dashO2Heal) {
+      this.diver.o2 = Math.min(this.diver.maxO2, this.diver.o2 + this.build.dashO2Heal);
+    }
     this.diver.invuln = 0.36;
     this.diver.o2 = Math.max(4, this.diver.o2 - 4);
     this.audio.playSonar();
@@ -923,6 +970,12 @@ export class ActionEngine {
         } else if (e.kind === 'jelly') {
           title = isEn ? 'Songjiang Lotus Lantern' : '仓城荷花河灯';
           sub = isEn ? '+5s Time · +38% O₂' : '航时 +5秒 · 补氧 +38%';
+        } else if (e.kind === 'clue') {
+          title = isEn ? `🔍 Evidence: ${e.name}` : `🔍 旧案证物 · ${e.name}`;
+          sub = isEn ? 'Harpoon to Salvage Key Case Evidence (+320 Ag)' : '打捞解锁十二年旧案关键铁证 (+320两)';
+        } else if (e.kind === 'mine') {
+          title = isEn ? '💣 Smuggler Underwater Mine' : '💣 顾清远暗船水下暗雷';
+          sub = isEn ? 'Avoid! Or Charged Harpoon to Detonate & Stun Fish' : '勿碰！长按蓄力鱼叉引爆可震晕鱼群爆银！';
         } else if (e.kind === 'fish') {
           title = isEn ? (e.isKing ? 'Golden Perch King' : 'Four-Gilled Perch') : e.name;
           sub = isEn ? `${e.value} Ag · Q Cast Net / Harpoon` : `估价 ${e.value}两 · 鱼叉或 Q 撒网`;
@@ -1214,6 +1267,30 @@ export class ActionEngine {
       this._triggerOrbExplosion(item.x, item.y, false);
       return;
     }
+    if (item.kind === 'clue') {
+      this.cluesFound.add(item.clueId);
+      const reward = Math.round(320 * this.build.goldMult);
+      this.score += reward;
+      this.nightScore += reward;
+      this.hitStop = 0.065;
+      this.shake = 10;
+      this.camZoom = 1.045;
+      this._spawnCoins(this.diver.x, this.diver.y, 12);
+      this.spawnShockwave(this.diver.x, this.diver.y, '#ff8e66', 260);
+      this.spawnSplash(this.diver.x, this.diver.y, 28, '#ffe294');
+      this.audio.playSynergy();
+      this.spawnPopup(
+        this.diver.x,
+        this.diver.y - 46,
+        getLang() === 'en' ? `🔍 Key Evidence Found! +${reward} Ag` : `🔍 关键证物出土「${item.name}」+${reward}两！`,
+        '#ffb47a',
+        22
+      );
+      if (this.cb.onClueFound) this.cb.onClueFound(item.clueId);
+      this._checkGoal();
+      this._emitHud();
+      return;
+    }
 
     this.combo += 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
@@ -1350,7 +1427,7 @@ export class ActionEngine {
   // v85 青玉声呐探宝波（F 键：照亮全图 48m 隐藏传世重宝、铁箍官匣与古碑！）
   triggerJadeSonar() {
     if (!this.running || this.jadeSonarCd > 0) return false;
-    this.jadeSonarCd = 6.5;
+    this.jadeSonarCd = +(6.5 * (this.build.sonarCdMult || 1)).toFixed(2);
     this.jadeSonarTimer = 4.8;
     if (this.ghostHint) this.ghostHint.sonared = true;
     this.audio.playJadeSonar?.();
@@ -1845,6 +1922,18 @@ export class ActionEngine {
               }
               break;
             }
+            if (e.kind === 'mine') {
+              if (h.charged) {
+                e.caught = true;
+                this._detonateMine(e.x, e.y, true);
+              } else {
+                this.audio.playMiss();
+                this.shake = 6;
+                this.spawnPopup(e.x, e.y - 24, '暗雷外壳坚硬！长按左键蓄力引爆或绕行！', '#ff8e72', 17);
+                h.state = 'reel';
+              }
+              break;
+            }
             if (e.kind === 'turtle' && !h.charged) {
               this.audio.playMiss();
               this.shake = 6;
@@ -1951,6 +2040,18 @@ export class ActionEngine {
         if (dist < this.activeEvent.r * 1.4 && dist > 26) {
           e.x += (dx / dist) * 58 * worldDt;
           e.y += (dy / dist) * 58 * worldDt;
+        }
+      }
+      // v89 走私暗雷触碰检测（无敌冲刺可直接安全引爆震鱼爆银，普通触碰扣氧击退！）
+      if (e.kind === 'mine' && !e.caught && Math.hypot(d.x - e.x, d.y - e.y) < e.radius + 20) {
+        e.caught = true;
+        if (d.invuln > 0 || d.dashTimer > 0) {
+          this._detonateMine(e.x, e.y, true);
+        } else {
+          d.o2 = Math.max(0, d.o2 - 20);
+          d.invuln = 1.1;
+          d.hurtFlash = 1.0;
+          this._detonateMine(e.x, e.y, false);
         }
       }
     }
@@ -2445,6 +2546,8 @@ export class ActionEngine {
       else if (e.kind === 'turtle') this._drawTurtle(ctx, e);
       else if (e.kind === 'chest') this._drawChest(ctx, e);
       else if (e.kind === 'timber') this._drawTimber(ctx, e);
+      else if (e.kind === 'clue') this._drawClue(ctx, e);
+      else if (e.kind === 'mine') this._drawMine(ctx, e);
 
       if (this.running && (e.kind === 'relic' || e.kind === 'orb' || e.kind === 'turtle' || e.kind === 'chest')) {
         const dist = Math.hypot(e.x - this.diver.x, e.y - this.diver.y);
@@ -2476,8 +2579,8 @@ export class ActionEngine {
       ctx.globalAlpha = sa * pulse;
       for (const e of this.entities) {
         if (e.caught) continue;
-        if (e.kind !== 'relic' && e.kind !== 'chest' && e.kind !== 'turtle') continue;
-        ctx.strokeStyle = '#75ffea';
+        if (e.kind !== 'relic' && e.kind !== 'chest' && e.kind !== 'turtle' && e.kind !== 'clue') continue;
+        ctx.strokeStyle = e.kind === 'clue' ? '#ff9268' : '#75ffea';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.arc(e.x, e.y, (e.radius || 28) + 14 + Math.sin(this.time * 8) * 4, 0, Math.PI * 2);
@@ -3697,6 +3800,136 @@ export class ActionEngine {
       ctx.beginPath();
       ctx.arc(0, 0, ring * 34, 0, Math.PI * 1.75);
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // v89 走私暗船水下暗雷引爆（蓄力鱼叉/无敌冲刺安全引爆可震晕周围鱼群×1.8并爆出走私银两！）
+  _detonateMine(mx, my, safeBonus = false) {
+    this.shake = 16;
+    this.hitStop = 0.055;
+    this.spawnShockwave(mx, my, safeBonus ? '#ffae52' : '#ff5544', 280);
+    this.spawnSplash(mx, my, 32, safeBonus ? '#ffd966' : '#ff7052');
+    this.audio.playGong?.();
+    const blastR = 250;
+    for (const e of this.entities) {
+      if (e.caught || e.kind === 'timber' || e.kind === 'mine') continue;
+      if (Math.hypot(e.x - mx, e.y - my) < blastR && e.kind === 'fish') {
+        e.stunned = 5.0;
+        e.value = Math.round(e.value * 1.8);
+      }
+    }
+    if (this.boss && Math.hypot(this.boss.x - mx, this.boss.y - my) < blastR + 40) {
+      this._hitBoss(this.boss.x, this.boss.y, true);
+    }
+    if (safeBonus) {
+      const reward = Math.round(180 * this.build.goldMult);
+      this.score += reward;
+      this.nightScore += reward;
+      this._spawnCoins(mx, my, 8);
+      this.audio.playCoin?.();
+      this.spawnPopup(mx, my - 34, getLang() === 'en' ? `💥 Smuggler Mine Cleared! +${reward} Ag` : `💥 智破走私暗雷！鱼群震晕 ×1.8 · +${reward}两！`, '#ffd966', 20);
+      this._checkGoal();
+      this._emitHud();
+    } else {
+      this.audio.playMiss?.();
+      this.spawnPopup(mx, my - 34, getLang() === 'en' ? '⚠ Hit Smuggler Mine! -20% O₂' : '⚠ 误触走私暗雷！氧气 -20%（蓄力鱼叉可远程引爆）', '#ff7052', 19);
+    }
+  }
+
+  // v89 十二年旧案关键证物（发光青铜密筒 + 绯金探案脉冲环）
+  _drawClue(ctx, e) {
+    ctx.save();
+    const bob = Math.sin(this.time * 2.6 + e.phase) * 4.5;
+    ctx.translate(e.x, e.y + bob);
+    const pulse = 32 + Math.sin(this.time * 5.2 + e.phase) * 6;
+    ctx.strokeStyle = `rgba(255, 142, 102, ${(0.45 + Math.sin(this.time * 5.2) * 0.25).toFixed(2)})`;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
+    g.addColorStop(0, 'rgba(255, 224, 146, 0.72)');
+    g.addColorStop(0.55, 'rgba(255, 118, 76, 0.34)');
+    g.addColorStop(1, 'rgba(255, 100, 60, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 蜡封青铜证物筒造型
+    ctx.rotate(Math.sin(this.time * 1.8 + e.phase) * 0.16);
+    ctx.fillStyle = '#3d2b1f';
+    ctx.strokeStyle = '#ffd978';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-16, -9, 32, 18, 5);
+    ctx.fill();
+    ctx.stroke();
+    // 朱红火漆印记
+    ctx.fillStyle = '#e04838';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe594';
+    ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(getLang() === 'en' ? '🔍 Clue' : `🔍 ${e.name}`, 0, -24);
+    ctx.restore();
+  }
+
+  // v89 顾清远走私暗船水下铁壳暗雷（系留铁链 + 慢闪猩红警灯）
+  _drawMine(ctx, e) {
+    ctx.save();
+    const bob = Math.sin(this.time * 2.1 + e.phase) * 5;
+    // 系留锚链
+    ctx.strokeStyle = 'rgba(70, 84, 92, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(e.x, e.y + bob + 18);
+    ctx.lineTo(e.x, Math.min(this.worldH - 12, e.y + 120));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.translate(e.x, e.y + bob);
+    const blink = 0.5 + 0.5 * Math.sin(this.time * 7 + e.phase);
+    const rg = ctx.createRadialGradient(0, 0, 6, 0, 0, 40);
+    rg.addColorStop(0, `rgba(255, 72, 54, ${(0.38 * blink).toFixed(2)})`);
+    rg.addColorStop(1, 'rgba(255, 40, 30, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 40, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 铁刺与黑铁球壳
+    ctx.strokeStyle = '#5c666c';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + this.time * 0.25;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
+      ctx.lineTo(Math.cos(a) * 23, Math.sin(a) * 23);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#20282e';
+    ctx.strokeStyle = '#7e8a92';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // 中心红警灯
+    ctx.fillStyle = `rgba(255, 86, 66, ${(0.45 + 0.55 * blink).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    if (this._nearFocus(e.x, e.y)) {
+      ctx.fillStyle = '#ff9882';
+      ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(getLang() === 'en' ? '💣 Mine (Charge to Blast)' : '💣 走私暗雷（蓄力引爆）', 0, -26);
     }
     ctx.restore();
   }

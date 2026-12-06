@@ -122,6 +122,22 @@ export const ROGUE_CARDS = [
     desc: '每夜航行时间 +15 秒，且水中额外刷新 2 条价值千两的「黄金四鳃鲈王」！',
     apply: (b) => { b.extraTime += 15; b.extraKingFish += 2; },
   },
+  {
+    id: 'jade_compass',
+    name: '云间青玉罗盘',
+    tag: '探案流',
+    icon: '🧭',
+    desc: 'F 键青玉声呐冷却减半，且打捞传世重宝与旧案证物估价永久 +35%！',
+    apply: (b) => { b.sonarCdMult = (b.sonarCdMult || 1) * 0.5; b.goldMult = +(b.goldMult + 0.35).toFixed(2); },
+  },
+  {
+    id: 'dash_surge',
+    name: '沧澜破浪冲刺',
+    tag: '疾走流',
+    icon: '⚡',
+    desc: '空格无敌冲刺冷却大幅缩短，冲刺瞬间自动回复 +8% 氧气，深渊穿梭如履平地！',
+    apply: (b) => { b.dashCdMult = (b.dashCdMult || 1) * 0.6; b.dashO2Heal = (b.dashO2Heal || 0) + 8; },
+  },
 ];
 
 // 四夜松江主线剧情（林川寻找祖父十二年前失落的「广富林古玉星图」）

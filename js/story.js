@@ -205,7 +205,16 @@ export const ACTS = {
   },
 };
 
-export function resolveTrueEnding({ score, museumCount, bossKills, boatId, storyPath, boatName }) {
+export function resolveTrueEnding({ score, museumCount, bossKills, boatId, storyPath, boatName, cluesCount = 0 }) {
+  if (cluesCount >= 3 && (museumCount >= 2 || bossKills >= 1 || score >= 3600)) {
+    return {
+      code: 'SECRET TRUE ENDING S · 隐藏真结局',
+      title: '云间昭雪 · 松江守脉人',
+      poem: `「${boatName}」铁证如山洗沉冤，四千年广富林长明人间！`,
+      epilogue:
+        `你集齐了 ${cluesCount}/4 件十二年旧案水下铁证——从断刃救生铁索到顾清远走私账册，当众戳穿其勾结外商、害死祖父的惊天罪行！陈老馆长将全部国宝迎回广富林水下博物馆，沈伯与阿绣婆在大仓桥畔燃起百盏河灯，为祖父林远舟彻底昭雪！`,
+    };
+  }
   if (storyPath === 'guardian' && (museumCount >= 3 || bossKills >= 1 || score >= 4200)) {
     return {
       code: 'TRUE ENDING · 真结局 A',
@@ -294,5 +303,53 @@ export const LIFE_VIGNETTES = [
       kind: 'finale_time',
       result: '苏晚晴立刻放飞信鸽联络仓城水警与文博馆长：终夜决战航行时间额外 +12 秒！',
     },
+  },
+];
+
+// v89 十二年旧案水下关键证物链（四大水域各藏 1 件可亲手打捞的沉渊证物，集齐 3+ 解锁隐藏真结局 S！）
+export const CASE_CLUES = [
+  {
+    id: 'clue_rope',
+    waterIdx: 0,
+    name: '断刃救生铁索',
+    nameEn: 'Severed Lifeline Cable',
+    tag: '证物 ① · 大仓桥底',
+    speaker: 'linchuan',
+    callout: '这截青铜救生铁索断口齐整如刀削！绝不是暗礁磨断——十二年前，真有人在暴雨夜对祖父下了黑手！',
+    calloutEn: 'Clean blade cut on this bronze lifeline—not reef wear! Someone severed grandfather’s rope 12 years ago!',
+    dossier: '在大仓桥五孔石拱底淤泥中打捞出半截青铜救生索，金属断口呈斜向利刃切痕，彻底推翻“失足落水”旧说。',
+  },
+  {
+    id: 'clue_rubbing',
+    waterIdx: 1,
+    name: '油纸玉琮拓本',
+    nameEn: 'Waxed Yucong Rubbing',
+    tag: '证物 ② · 秀野急流',
+    speaker: 'shenbo',
+    callout: '这是林兄当年亲手拓下的良渚玉琮密图！边角还缠着阿绣婆的蓝印花布线头——他到最后都在拼命藏住国宝坐标！',
+    calloutEn: 'Grandfather’s waxed Yucong coordinate rubbing—still tied with A-Xiu’s indigo thread!',
+    dossier: '藏于秀野桥急流深潭的防水油纸卷，记录着广富林水下核心层良渚玉琮的精确方位，证实当年有人抢图灭口。',
+  },
+  {
+    id: 'clue_permit',
+    waterIdx: 2,
+    name: '伪造海外借展批文',
+    nameEn: 'Forged Export Permit',
+    tag: '证物 ③ · 广富林沉城',
+    speaker: 'chenlao',
+    callout: '好个顾清远！这份铜筒里的“海外借展批文”印章全是伪造的，签收方竟是境外地下拍卖行！',
+    calloutEn: 'Gu Qingyuan’s sealed bronze tube holds forged museum export permits bound for an overseas auction house!',
+    dossier: '自广富林沉城走私暗船掉落的蜡封铜筒，内藏伪造文博借展批文与洋行货单，直指顾清远盗卖国宝铁证。',
+  },
+  {
+    id: 'clue_ledger',
+    waterIdx: 3,
+    name: '暗船走私铁皮账册',
+    nameEn: 'Smuggler Iron Ledger',
+    tag: '证物 ④ · 佘山星潭',
+    speaker: 'suwanqing',
+    callout: '抓到死穴了！这本压舱铁皮账册清清楚楚记着十二年前雇凶割缆的银两去向——顾清远这次插翅难飞！',
+    calloutEn: 'Got him! This ballast ledger records every silver payment for the severed rope 12 years ago!',
+    dossier: '于佘山星潭截获的走私暗船压舱铁皮账册，逐笔记录十二年前买凶断缆及历年倒卖松江古珍的罪证。',
   },
 ];

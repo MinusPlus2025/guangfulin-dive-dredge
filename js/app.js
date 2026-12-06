@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
-import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=51';
-import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, resolveTrueEnding } from './story.js?v=47';
-import { ActionEngine } from './engine.js?v=88';
+import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
+import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
+import { ActionEngine } from './engine.js?v=89';
 import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
 
@@ -314,6 +314,12 @@ function showRelicToast(relicId) {
 const engine = new ActionEngine(canvas, audio, {
   onHud: syncHud,
   onRelicFound: showRelicToast,
+  onClueFound: (clueId) => {
+    const c = CASE_CLUES.find((x) => x.id === clueId);
+    if (!c) return;
+    const isEn = getLang() === 'en';
+    showLiveCallout(c.speaker, isEn ? c.calloutEn : c.callout, isEn ? `Case Evidence (${engine.cluesFound.size}/4)` : `${c.tag} · 旧案铁证 (${engine.cluesFound.size}/4)`);
+  },
   onLiveCallout: (sp, txt) => showLiveCallout(sp, txt, getLang() === 'en' ? 'Midnight Alert' : '子时危机'),
   onNightEnd: handleNightEnd,
 });
@@ -933,6 +939,20 @@ function openJournal() {
     div.innerHTML = `<strong>${q.title}<span style="opacity:.75;font-weight:500">${tag}</span></strong><p>${q.desc}</p>`;
     qBox.appendChild(div);
   }
+  // v89 在手札主线栏下方追加「🔍 十二年旧案水下证物档案 (0/4)」
+  const clueHead = document.createElement('h3');
+  clueHead.style.marginTop = '14px';
+  clueHead.textContent = isEn
+    ? `🔍 Case Evidence Dossier (${engine.cluesFound.size}/4)`
+    : `🔍 十二年旧案水下证物档案 (${engine.cluesFound.size}/4)`;
+  qBox.appendChild(clueHead);
+  for (const c of CASE_CLUES) {
+    const got = engine.cluesFound.has(c.id);
+    const div = document.createElement('div');
+    div.className = `quest-item ${got ? 'done' : ''}`;
+    div.innerHTML = `<strong>${got ? '✓ ' : '🔒 '}${isEn ? c.nameEn : c.name}<span style="opacity:.72;font-weight:500"> · ${c.tag}</span></strong><p>${got ? c.dossier : (isEn ? 'Hidden deep underwater — press F (Jade Sonar) to locate!' : '沉睡于对应水域深处，按 F 键开启青玉声呐即可定位打捞！')}</p>`;
+    qBox.appendChild(div);
+  }
 
   const betrayed = engine.day >= 3;
   const bonds = [
@@ -1006,6 +1026,7 @@ function showFinale() {
     boatId: engine.boatId,
     storyPath,
     boatName: boatCustomName,
+    cluesCount: engine.cluesFound.size,
   });
   $('elFinBoatTag').textContent = `✦ ${ending.code} · 「${boatCustomName}」 ✦`;
   $('elRank').textContent = ending.title;
@@ -1020,6 +1041,7 @@ function showFinale() {
   if (engine.boatId === 'blue_sail') badges.push('◈ 蓝印楼船船主');
   if (engine.museum.size >= 4) badges.push('◈ 广富林镇馆宗师');
   if (engine.bossKills >= 1) badges.push(`◈ 巨鲈王屠龙手 ×${engine.bossKills}`);
+  if (engine.cluesFound.size >= 3) badges.push(`◈ 云间大侦探 · 铁证 ${engine.cluesFound.size}/4`);
   if (marketTrades >= 2) badges.push('◈ 仓城行市商圣');
   if (firstDiscoveries.size >= 2) badges.push(`◈ 奇珍首次发现 ×${firstDiscoveries.size}`);
   if (engine.maxCombo >= 5) badges.push('◈ 黄金狂潮大师');
