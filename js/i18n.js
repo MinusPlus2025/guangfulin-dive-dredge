@@ -21,11 +21,12 @@ export const I18N = {
     weaponNet: '🕸 江南撒网 (Q 切钩爪)',
     skillReady: '✦ 凝神慢镜 (E)',
     skillActive: '✦ 凝神慢镜生效中！',
+    sonarReady: '◎ 青玉声呐 (F)',
     ctrlHint:
       '<strong>WASD</strong> 自由潜游 · <strong>左键</strong> 360° 鱼叉(长按蓄力) · <strong>空格/右键</strong> 冲刺闪避 · 游回船底卸货补氧！',
     waters: ['仓城古渡', '秀野秘潭', '广富林沉城', '佘山星潭'],
     musicLabels: {
-      act1: '♪ 仓城古筝',
+      act1: '♪ 洞箫吟夜',
       act2: '♪ 秀野急流',
       act3: '♪ 广富林钟',
       act4: '♪ 佘山战鼓',
@@ -82,11 +83,12 @@ export const I18N = {
     weaponNet: '🕸 Cast Net (Q: Harpoon)',
     skillReady: '✦ Focus Slow-Mo (E)',
     skillActive: '✦ Slow-Mo Active!',
+    sonarReady: '◎ Jade Sonar (F)',
     ctrlHint:
       '<strong>WASD</strong> Swim · <strong>L-Click</strong> 360° Harpoon (Hold: Charge) · <strong>Space/R-Click</strong> Dash · Swim to Boat to Bank Loot & Refill O₂!',
     waters: ['Dacang', 'Xiuye', 'Guangfulin', 'Sheshan'],
     musicLabels: {
-      act1: '♪ Guzheng Dusk',
+      act1: '♪ Xiao & Vocal',
       act2: '♪ Xiuye Rapids',
       act3: '♪ Ancient Bells',
       act4: '♪ War Drums',

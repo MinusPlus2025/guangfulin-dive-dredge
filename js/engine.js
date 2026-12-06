@@ -7,7 +7,7 @@
 
 import { WATERS, RELICS, BOATS } from './roguelike.js?v=89';
 import { CASE_CLUES } from './story.js?v=89';
-import { getLang, RELIC_NAMES_EN } from './i18n.js?v=62';
+import { getLang, RELIC_NAMES_EN } from './i18n.js?v=91';
 
 export class ActionEngine {
   constructor(canvas, audio, callbacks) {
@@ -298,7 +298,6 @@ export class ActionEngine {
     this.maxCombo = 0;
     this.relicsCaughtThisRun = 0;
     this.museum = new Set();
-    this.cluesFound = new Set();
     this.cluesFound = new Set();
     this.museumMult = 1.0;
     this.bonusO2 = 0;

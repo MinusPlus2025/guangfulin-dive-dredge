@@ -1,9 +1,9 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=90';
+import { ActionEngine } from './engine.js?v=91';
 import { DredgeAudio } from './audio.js?v=88';
-import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
+import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=91';
 
 const $ = (id) => document.getElementById(id);
 
@@ -381,28 +381,9 @@ function syncHud(info) {
     $('elBountyReward').textContent = isEn ? `+${info.bounty.reward} Ag` : `+${info.bounty.reward}两`;
   }
 
-  // 新手 3 步无干扰互动指引条
+  // v91 极简去噪：已由主角身下轻透明「幽灵按键引导」接管新手引导，隐藏左上冗余大字条，保持电影视野纯净！
   const tc = $('tutCoach');
-  if (tc) {
-    if (info.day === 1 && info.tutStep < 3 && !info.hasBanner && info.timeLeft > 50) {
-      tc.classList.remove('hidden');
-      const steps = isEn
-        ? [
-            ['Tip 1/3', 'WASD to swim · L-Click 360° Harpoon (Hold to charge & crack Ming Iron Chests)!'],
-            ['Tip 2/3', 'Press Space / R-Click to Dash, or Q to switch to Cast Net for perch & lotus lanterns!'],
-            ['Tip 3/3', 'When your basket is full or O₂ runs low, swim up to the Wupeng Boat to bank loot!'],
-          ]
-        : [
-            ['指引 1/3', 'WASD / 方向键自由潜游，鼠标 360° 瞄准，左键射青铜鱼叉（长按蓄力撬官匣）！'],
-            ['指引 2/3', '按 空格 / 右键 水下冲刺闪避，或按 Q 切「🕸 江南撒网」群捕四鳃鲈与补氧河灯！'],
-            ['指引 3/3', '渔篓装满或氧气偏低时，游回水面「乌篷船底」自动卸货变现并补满氧气！'],
-          ];
-      $('elTutStep').textContent = steps[info.tutStep][0];
-      $('elTutText').textContent = steps[info.tutStep][1];
-    } else {
-      tc.classList.add('hidden');
-    }
-  }
+  if (tc) tc.classList.add('hidden');
 
   const cp = $('elComboPill');
   if (info.fever) {
@@ -426,6 +407,17 @@ function syncHud(info) {
     } else {
       sb.textContent = t('skillReady');
       sb.classList.remove('cd');
+    }
+  }
+  const jsb = $('btnJadeSonar');
+  if (jsb) {
+    const cd = Math.ceil(engine.jadeSonarCd || 0);
+    if (cd > 0) {
+      jsb.textContent = isEn ? `Sonar CD (${cd}s)` : `声呐冷却 (${cd}s)`;
+      jsb.classList.add('cd');
+    } else {
+      jsb.textContent = t('sonarReady');
+      jsb.classList.remove('cd');
     }
   }
 }
