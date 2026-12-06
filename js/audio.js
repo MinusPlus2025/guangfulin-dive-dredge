@@ -26,6 +26,15 @@ const SFX_URLS = {
   thud: './assets/audio/sfx_heavy_thud.mp3?v=36',
 };
 
+// v68 松江实景人声环境与角色配音（经户外暖混响母带处理，融入水乡夜色！）
+const VO_URLS = {
+  shenbo: './assets/audio/vo_shenbo.mp3?v=68',
+  su: './assets/audio/vo_su.mp3?v=68',
+  gu: './assets/audio/vo_gu.mp3?v=68',
+  chant: './assets/audio/vo_chant.mp3?v=68',
+  pier: './assets/audio/vo_pier.mp3?v=68',
+};
+
 export class DredgeAudio {
   constructor() {
     this.ctx = null;
@@ -45,7 +54,10 @@ export class DredgeAudio {
 
     this.bgmBuffers = new Map();
     this.sfxBuffers = new Map();
+    this.voBuffers = new Map();
     this.loadingPromises = new Map();
+    this.voSource = null;
+    this.natureTimer = null;
 
     this.currentSource = null;
     this.currentGain = null;
@@ -85,6 +97,7 @@ export class DredgeAudio {
       this.master.connect(this.ctx.destination);
 
       this._startWaterAmbience();
+      this._startNatureAmbience();
       this._preloadAll();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -98,6 +111,9 @@ export class DredgeAudio {
     }
     for (const [k, url] of Object.entries(SFX_URLS)) {
       this._loadBuffer(`sfx:${k}`, url, this.sfxBuffers, k);
+    }
+    for (const [k, url] of Object.entries(VO_URLS)) {
+      this._loadBuffer(`vo:${k}`, url, this.voBuffers, k);
     }
   }
 
@@ -267,10 +283,137 @@ export class DredgeAudio {
     }
   }
 
+  // v68 动态自然水乡与深渊有机环境音调度（虫鸣微风 / 乌篷木船摇曳 / 水底冒泡 / 仓城炭炉噼啪）
+  _startNatureAmbience() {
+    if (this.natureTimer) clearInterval(this.natureTimer);
+    this.natureTimer = setInterval(() => {
+      if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      if (this.mode === 'dock') {
+        // 仓城夜泊码头：炭炉微弱火星噼啪 + 偶尔远处水乡微风虫鸣
+        if (Math.random() < 0.55) {
+          this._playHearthCrackle(now);
+        }
+        if (Math.random() < 0.22) {
+          this._playNightCricket(now);
+        }
+      } else if (this.state.depth >= 0.22) {
+        // 深水潜游：自然浮升气泡咕噜声 + 偶尔深渊远古低频回响
+        if (Math.random() < 0.65) {
+          this._playBubblePop(now);
+        }
+      } else {
+        // 水面与浅水：江南夜虫轻鸣 + 乌篷船木桨轻摇声
+        if (Math.random() < 0.35) {
+          this._playNightCricket(now);
+        } else if (Math.random() < 0.30) {
+          this._playBoatCreak(now);
+        }
+      }
+    }, 1900);
+  }
+
+  _playBubblePop(now) {
+    const count = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      const t = now + i * (0.07 + Math.random() * 0.08);
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      const f0 = 320 + Math.random() * 260;
+      osc.frequency.setValueAtTime(f0, t);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 2.1, t + 0.065);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.032, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+      osc.connect(g);
+      g.connect(this.masterFilter);
+      osc.start(t);
+      osc.stop(t + 0.08);
+    }
+  }
+
+  _playNightCricket(now) {
+    for (let i = 0; i < 3; i++) {
+      const t = now + i * 0.14;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(4150 + (Math.random() - 0.5) * 180, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.012, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      osc.connect(g);
+      g.connect(this.masterFilter);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    }
+  }
+
+  _playBoatCreak(now) {
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(145 + Math.random() * 30, now);
+    osc.frequency.linearRampToValueAtTime(112, now + 0.32);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.022, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    osc.connect(g);
+    g.connect(this.masterFilter);
+    osc.start(now);
+    osc.stop(now + 0.38);
+  }
+
+  _playHearthCrackle(now) {
+    const len = Math.floor(this.ctx.sampleRate * 0.04);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1800;
+    const g = this.ctx.createGain();
+    g.gain.value = 0.045;
+    src.connect(hp);
+    hp.connect(g);
+    g.connect(this.masterFilter);
+    src.start(now);
+  }
+
+  // 播放松江实景人声环境 / 关键角色配音（不重叠，轻柔融于水乡音场）
+  playVoice(key, vol = 0.72) {
+    if (!this.ctx || this.muted) return;
+    const buf = this.voBuffers.get(key);
+    if (!buf) {
+      if (VO_URLS[key]) this._loadBuffer(`vo:${key}`, VO_URLS[key], this.voBuffers, key);
+      return;
+    }
+    if (this.voSource) {
+      try { this.voSource.stop(); } catch (_) {}
+      this.voSource = null;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g);
+    g.connect(this.sfxBus);
+    src.start();
+    this.voSource = src;
+    src.onended = () => { if (this.voSource === src) this.voSource = null; };
+  }
+
   playBoatSong() {
     this.unlock();
     this.bossMusicActive = false;
-    this._playStoryCue('boatsong', 28.0, false, 0.85);
+    this._playStoryCue('boatsong', 28.0, false, 0.82);
+    // 船歌奏响 1.6 秒后轻柔叠入江南女声诗意船歌吟唱！
+    setTimeout(() => {
+      if (this.mode === 'dock' && !this.muted) this.playVoice('chant', 0.56);
+    }, 1600);
   }
 
   toggleMute() {

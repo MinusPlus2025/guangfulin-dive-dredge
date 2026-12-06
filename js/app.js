@@ -2,7 +2,7 @@
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=51';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, resolveTrueEnding } from './story.js?v=47';
 import { ActionEngine } from './engine.js?v=67';
-import { DredgeAudio } from './audio.js?v=63';
+import { DredgeAudio } from './audio.js?v=68';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
 
 const $ = (id) => document.getElementById(id);
@@ -135,9 +135,10 @@ function renderVNLine() {
     return;
   }
   const ch = CHARACTERS[line.speaker] || CHARACTERS.linchuan;
-  // 第三幕顾清远反目瞬间触发震天大锣悬疑重音！
+  // 第三幕顾清远反目瞬间触发震天大锣悬疑重音 + 真人感冷笑配音！
   if (vnState.act === ACTS[3] && ch.id === 'guqingyuan' && vnState.idx === 2) {
     audio.playStoryStinger('betrayal');
+    audio.playVoice('gu', 0.82);
   } else {
     audio.playCharacterMotif(ch.id);
   }
@@ -218,6 +219,9 @@ function closeVN() {
     engine.running = true;
     audio.setStoryAct(engine.waterIdx + 1);
     updateMusicBtn();
+    if (engine.day === 1) {
+      setTimeout(() => { if (engine.running) audio.playVoice('shenbo', 0.72); }, 900);
+    }
     const w = WATERS[engine.waterIdx];
     const sh = SCENE_HISTORY[w.id];
     const shEn = getLang() === 'en' ? SCENE_HISTORY_EN[w.id] : null;
@@ -809,8 +813,9 @@ function handleNightEnd() {
   renderMarket();
   renderShipyard();
   $('dockDrawer').classList.add('hidden');
-  // 归航踏上仓城古渡瞬间，自动轻轻响起《云间夜泊船歌》与月色飘浮歌词！
-  playBoatSongWithLyrics();
+  // 归航踏上仓城古渡瞬间，自动轻轻响起仓城夜市水乡人声 +《云间夜泊船歌》与月色飘浮歌词！
+  audio.playVoice('pier', 0.52);
+  setTimeout(() => playBoatSongWithLyrics(), 3800);
 
   // 随机抽取 3 张尚未满级的肉鸽流派卡
   const pool = ROGUE_CARDS.filter((c) => !(c.id === 'twin_hook' && engine.build.twinHook));
