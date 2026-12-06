@@ -1202,6 +1202,8 @@ export class ActionEngine {
       this.relicsCaughtThisRun += 1;
       this.museum.add(item.relicId);
       if (this.nightBag[item.relicId] !== undefined) this.nightBag[item.relicId] += 1;
+      this.spawnShockwave(this.diver.x, this.diver.y, '#ffe294', 180);
+      this.spawnSplash(this.diver.x, this.diver.y, 18, '#ffe294');
       if (this.cb.onRelicFound) this.cb.onRelicFound(item.relicId);
     }
 
@@ -1358,7 +1360,7 @@ export class ActionEngine {
       if (p.y > 1) p.y = 0;
     }
 
-    // 鼠标微光划水尾迹衰减 + 悬停锁定环实时跟随游动目标（捕获后立即消失）+ 待机/开场也保持实时 3D 鼠标微距视差！
+    // 鼠标微光划水尾迹衰减 + 悬停锁定环实时跟随游动目标（捕获后立即消失）+ 待机/开场也保持实时 3D 鼠标微距视差与生态游动！
     if (this.boatGuideTimer > 0) this.boatGuideTimer = Math.max(0, this.boatGuideTimer - rawDt);
     if (this.hoveredTarget) {
       const ht = this.hoveredTarget;
@@ -1382,6 +1384,19 @@ export class ActionEngine {
     if (!this.running) {
       const idleNormX = (this.mouse.x - this.w * 0.5) / Math.max(1, this.w * 0.5);
       this.parallaxX += (idleNormX * 26 - this.parallaxX) * Math.min(1, rawDt * 3.5);
+      // 开场主画面同样让鱼群与背景鱼群鲜活游动，第一秒即见活态江南水下世界！
+      for (const s of this.bgShoals) {
+        s.x += (s.spd * rawDt) / this.w;
+        if (s.x < -0.05) s.x = 1.05;
+        if (s.x > 1.05) s.x = -0.05;
+      }
+      for (const e of this.entities) {
+        if (e.kind === 'fish' || e.kind === 'jelly') {
+          e.x += (e.vx || 0) * rawDt * 0.65;
+          if (e.x < 40) { e.x = 40; e.vx = Math.abs(e.vx || 40); }
+          if (e.x > this.w - 40) { e.x = this.w - 40; e.vx = -Math.abs(e.vx || 40); }
+        }
+      }
       return;
     }
 
@@ -1910,6 +1925,34 @@ export class ActionEngine {
       skyTint.addColorStop(1, 'rgba(9, 34, 42, 0.45)');
       ctx.fillStyle = skyTint;
       ctx.fillRect(0, 0, W, wy);
+
+      // v71 水上江南暮雾飘带 + 14 粒秋夜暖金萤火微光 + 月色水波碎银倒影！
+      ctx.save();
+      for (let m = 0; m < 3; m++) {
+        const mx = ((this.time * (14 + m * 6) + m * W * 0.42) % (W + 420)) - 210;
+        const my = wy - 28 - m * 36;
+        const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 210);
+        mg.addColorStop(0, 'rgba(180, 224, 226, 0.085)');
+        mg.addColorStop(1, 'rgba(180, 224, 226, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, 210, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (let f = 0; f < 14; f++) {
+        const fx = ((f * 97 + Math.sin(this.time * 0.7 + f * 1.9) * 34 + this.time * (8 + (f % 3) * 4)) % W + W) % W;
+        const fy = 36 + (f % 5) * ((wy - 56) / 5) + Math.cos(this.time * 1.3 + f * 2.1) * 10;
+        const fa = 0.25 + 0.55 * Math.max(0, Math.sin(this.time * 2.6 + f * 1.7));
+        const fg = ctx.createRadialGradient(fx, fy, 0.5, fx, fy, 7);
+        fg.addColorStop(0, `rgba(255, 236, 168, ${fa.toFixed(2)})`);
+        fg.addColorStop(1, 'rgba(255, 196, 86, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // 1B. 四大松江水域专属深度水色与光影氛围（暖琥珀仓城 / 碧翠秀野急流 / 靛蓝广富林沉城 / 紫金佘山星潭！）
@@ -2773,11 +2816,24 @@ export class ActionEngine {
     ctx.stroke();
 
     if (this.charging && this.charge > 0.04) {
-      ctx.strokeStyle = this.charge >= 0.72 ? '#ffe078' : '#9eeae2';
-      ctx.lineWidth = 4.2;
+      const ready = this.charge >= 0.72;
+      ctx.strokeStyle = ready ? '#ffe078' : '#9eeae2';
+      ctx.lineWidth = ready ? 5.0 : 4.2;
       ctx.beginPath();
       ctx.arc(0, 0, 44, -Math.PI * 0.28, -Math.PI * 0.28 + Math.PI * 0.56 * this.charge);
       ctx.stroke();
+      // 蓄力满格瞬间触发鱼叉尖端金色星芒闪耀（静音也能直觉感知破甲就绪！）
+      if (ready) {
+        const tx = Math.cos(d.aimAngle) * 44;
+        const ty = Math.sin(d.aimAngle) * 44;
+        const sg = ctx.createRadialGradient(tx, ty, 1, tx, ty, 18);
+        sg.addColorStop(0, 'rgba(255, 246, 198, 0.95)');
+        sg.addColorStop(1, 'rgba(255, 200, 72, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     const depthM = Math.max(0, Math.round(((d.y - this.waterY) / (this.worldH - this.waterY)) * 48));
