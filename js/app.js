@@ -723,13 +723,22 @@ function openDockHotspot(name) {
 
 // 唱响《云间夜泊船歌》并在大仓桥月色水面上同步飘出四句诗意唱词！
 let boatSongTimers = [];
-function playBoatSongWithLyrics() {
-  boatSongTimers.forEach((t) => clearTimeout(t));
+let dockAutoSongTimer = null;
+function stopBoatSongTimers() {
+  clearTimeout(dockAutoSongTimer);
+  dockAutoSongTimer = null;
+  boatSongTimers.forEach((tm) => clearTimeout(tm));
   boatSongTimers = [];
+  const box = $('boatSongLyric');
+  if (box) box.classList.add('hidden');
+}
+function playBoatSongWithLyrics() {
+  stopBoatSongTimers();
+  if ($('draftOverlay')?.classList.contains('hidden')) return;
   audio.playBoatSong();
   const box = $('boatSongLyric');
   const btn = $('btnBoatSong');
-  if (btn) btn.textContent = '🎵 正在吟唱《云间夜泊船歌》…';
+  if (btn) btn.textContent = t('boatSongPlaying');
   if (box) box.classList.remove('hidden');
   const lyrics = t('boatLyrics');
   BOAT_SONG_LYRICS.forEach((item, idx) => {
@@ -790,11 +799,10 @@ function renderLifeVignette() {
     }
     audio.playSynergy();
     if (audio.playVoice) audio.playVoice('pier', 0.48);
-    if (badge) badge.textContent = '已获今夜烟火增益 ✓';
     acts.innerHTML = '';
     res.textContent = `✦ ${opt.result}`;
     res.classList.remove('hidden');
-    if (badge) badge.textContent = '夜话已暖 ✓';
+    if (badge) badge.textContent = getLang() === 'en' ? 'Pier Buff Claimed ✓' : '已获今夜烟火增益 ✓';
     renderShipyard();
   };
 
@@ -862,8 +870,9 @@ function handleNightEnd() {
   renderShipyard();
   $('dockDrawer').classList.add('hidden');
   // 归航踏上仓城古渡瞬间，自动轻轻响起仓城夜市水乡人声 +《云间夜泊船歌》与月色飘浮歌词！
+  stopBoatSongTimers();
   audio.playVoice('pier', 0.52);
-  setTimeout(() => playBoatSongWithLyrics(), 3800);
+  dockAutoSongTimer = setTimeout(() => playBoatSongWithLyrics(), 3800);
 
   // 随机抽取 3 张尚未满级的肉鸽流派卡
   const pool = ROGUE_CARDS.filter((c) => !(c.id === 'twin_hook' && engine.build.twinHook));
@@ -883,6 +892,7 @@ function handleNightEnd() {
       <div class="rc-pick">${isEn ? 'Equip Relic Build & Sail Next Night →' : '装备此流派并启航下一夜 →'}</div>
     `;
     el.addEventListener('click', () => {
+      stopBoatSongTimers();
       card.apply(engine.build);
       engine.build.cards.push(card);
       renderBuildBadges();
@@ -1100,6 +1110,7 @@ function exportPoster() {
 }
 
 function startGame() {
+  stopBoatSongTimers();
   audio.unlock();
   audio.startBGM();
   const rawName = ($('inputBoatName')?.value || '').trim();
@@ -1220,6 +1231,33 @@ $('btnJadeSonar')?.addEventListener('click', () => {
 });
 window.addEventListener('keyup', (e) => {
   engine.keys[e.key.toLowerCase()] = false;
+});
+// v93 3A 生命周期防护：失焦清按键防卡死、切标签页自动暂停倒计时与氧气消耗！
+window.addEventListener('blur', () => {
+  for (const k in engine.keys) engine.keys[k] = false;
+  if (engine.charging) { engine.charging = false; engine.charge = 0; }
+});
+let pausedByTabHide = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (engine.running) {
+      pausedByTabHide = true;
+      engine.running = false;
+    }
+  } else if (pausedByTabHide) {
+    pausedByTabHide = false;
+    if (
+      $('titleOverlay').classList.contains('hidden') &&
+      $('vnOverlay').classList.contains('hidden') &&
+      $('draftOverlay').classList.contains('hidden') &&
+      $('finaleOverlay').classList.contains('hidden') &&
+      $('journalOverlay').classList.contains('hidden') &&
+      $('museumOverlay').classList.contains('hidden') &&
+      $('guideOverlay').classList.contains('hidden')
+    ) {
+      engine.running = true;
+    }
+  }
 });
 
 canvas.addEventListener('pointermove', (e) => {
