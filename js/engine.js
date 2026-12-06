@@ -165,12 +165,21 @@ export class ActionEngine {
       phase: Math.random() * 6.28,
     }));
 
-    // 远景生态小鱼群剪影（营造《潜水员戴夫》级别的生态纵深！）
+    // 远景生态小鱼群剪影 + 14 只中景活态浅水小虾/银鱼微生态生物（随水流游动且遇鼠标/林川轻惊散开！）
     this.bgShoals = Array.from({ length: 18 }, (_, i) => ({
       x: Math.random(),
       y: 0.14 + (i % 3) * 0.24 + Math.random() * 0.12,
       spd: (i % 2 === 0 ? 1 : -1) * (16 + Math.random() * 14),
       size: 4 + Math.random() * 3.5,
+      phase: Math.random() * 6.28,
+    }));
+    this.seaLife = Array.from({ length: 14 }, (_, i) => ({
+      x: Math.random(),
+      y: 0.18 + (i % 5) * 0.17 + Math.random() * 0.08,
+      vx: (i % 2 === 0 ? 1 : -1) * (24 + Math.random() * 22),
+      vy: (Math.random() - 0.5) * 10,
+      kind: i % 3 === 0 ? 'shrimp' : 'minnow',
+      size: 3.5 + Math.random() * 2.5,
       phase: Math.random() * 6.28,
     }));
 
@@ -828,10 +837,16 @@ export class ActionEngine {
             const awayX = (e.x - wx) / Math.max(1, dist);
             e.vx = awayX * (120 + Math.random() * 55);
             e.phase += 0.9;
-            if (Math.random() < 0.35) this.spawnSplash(e.x, e.y, 4, '#a2f7ee');
+            if (Math.random() < 0.35) {
+              this.spawnSplash(e.x, e.y, 4, '#a2f7ee');
+              if (this.audio.playWaterDart) this.audio.playWaterDart();
+            }
           } else if (e.kind === 'jelly' && dist < 60) {
             e.phase += 0.55;
-            if (Math.random() < 0.45) this.spawnSplash(e.x, e.y, 3, '#ffe294');
+            if (Math.random() < 0.45) {
+              this.spawnSplash(e.x, e.y, 3, '#ffe294');
+              if (this.audio.playLanternChime) this.audio.playLanternChime();
+            }
           }
         }
       }
@@ -1060,7 +1075,8 @@ export class ActionEngine {
       this.shake = 6;
       this.spawnSplash(this.diver.x, this.diver.y, 14, '#ffe082');
     } else {
-      this.audio.playWoodClick(1.1);
+      if (this.audio.playHarpoonWhoosh) this.audio.playHarpoonWhoosh();
+      else this.audio.playWoodClick(1.1);
     }
     if (this.tutStep === 0) this.tutStep = 1;
   }
@@ -1553,11 +1569,29 @@ export class ActionEngine {
         maxLife: 0.9,
       });
     }
-    // 远景生态鱼群游动
+    // 远景生态鱼群游动 + 14 只活态小虾/银鱼微生态游弋（遇林川/鼠标轻惊四散！）
     for (const s of this.bgShoals) {
       s.x += (s.spd * worldDt) / this.w;
       if (s.x < -0.05) s.x = 1.05;
       if (s.x > 1.05) s.x = -0.05;
+    }
+    const wxM = this.mouse.x;
+    const wyM = this.mouse.y + this.cameraY;
+    for (const sl of this.seaLife) {
+      const px = sl.x * this.w;
+      const py = this.waterY + sl.y * (this.worldH - this.waterY);
+      const dm = Math.hypot(px - wxM, py - wyM);
+      if (dm < 85) {
+        sl.vx = ((px - wxM) / Math.max(8, dm)) * 95;
+        sl.vy = ((py - wyM) / Math.max(8, dm)) * 45;
+      }
+      sl.x += (sl.vx * worldDt) / this.w;
+      sl.y += (sl.vy * worldDt) / (this.worldH - this.waterY);
+      sl.vy *= 0.96;
+      if (sl.x < -0.04) sl.x = 1.04;
+      if (sl.x > 1.04) sl.x = -0.04;
+      if (sl.y < 0.08) { sl.y = 0.08; sl.vy = Math.abs(sl.vy); }
+      if (sl.y > 0.96) { sl.y = 0.96; sl.vy = -Math.abs(sl.vy); }
     }
 
     // 母船在水面轻缓随林川水平跟随，方便随时上浮卸货！
@@ -2059,6 +2093,47 @@ export class ActionEngine {
       ctx.lineTo(sx - dir * s.size * 2.7, sy + s.size * 0.8);
       ctx.closePath();
       ctx.fill();
+    }
+    ctx.restore();
+
+    // 中景活态微生态生物（太湖银鱼群 & 透明河虾，增添真实海底生命质感！）
+    ctx.save();
+    for (const sl of this.seaLife) {
+      const sx = sl.x * W;
+      const sy = wy + sl.y * (this.worldH - wy) + Math.sin(this.time * 4.5 + sl.phase) * 4;
+      const dir = sl.vx >= 0 ? 1 : -1;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(dir, 1);
+      if (sl.kind === 'minnow') {
+        ctx.fillStyle = 'rgba(182, 248, 242, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, sl.size * 2.1, sl.size * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 246, 206, 0.72)';
+        ctx.beginPath();
+        ctx.arc(sl.size * 1.1, -0.5, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+        const wag = Math.sin(this.time * 16 + sl.phase) * 2.2;
+        ctx.strokeStyle = 'rgba(160, 242, 236, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-sl.size * 1.9, 0);
+        ctx.lineTo(-sl.size * 3.1, wag);
+        ctx.stroke();
+      } else {
+        // 透明河虾（微光体节与摆动触须）
+        ctx.strokeStyle = 'rgba(255, 224, 176, 0.48)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(0, 0, sl.size * 1.3, 0.2, Math.PI * 1.15);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sl.size * 1.2, -1);
+        ctx.lineTo(sl.size * 3.2, -3 + Math.sin(this.time * 10 + sl.phase) * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
     ctx.restore();
 
@@ -2982,6 +3057,10 @@ export class ActionEngine {
 
     ctx.save();
     ctx.rotate(tilt);
+    // 3D 水底立体投影，赋予文物雕塑级体积感！
+    ctx.shadowColor = 'rgba(2, 10, 15, 0.62)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 9;
     const cutImg = this.images.get(`assets/sprites/relic_${e.relicId}.png`);
     if (cutImg && cutImg.complete && cutImg.naturalWidth > 0) {
       const sz = r * 2.25;
@@ -2989,6 +3068,9 @@ export class ActionEngine {
       const rh = cutImg.naturalHeight > cutImg.naturalWidth ? sz : sz * (cutImg.naturalHeight / cutImg.naturalWidth);
       ctx.drawImage(cutImg, -rw * 0.5, -rh * 0.5, rw, rh);
     }
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
     // 周期性水下古物璀璨星芒高光闪烁！
     const glint = Math.max(0, Math.sin(this.time * 2.2 + e.phase * 2.1) - 0.72) / 0.28;
     if (glint > 0.02) {
@@ -3024,24 +3106,42 @@ export class ActionEngine {
 
   _drawFish(ctx, e) {
     ctx.save();
-    ctx.translate(e.x, e.y + Math.sin(this.time * 4 + e.phase) * 2.5);
+    const bobY = Math.sin(this.time * 4.2 + e.phase) * 3.6;
+    ctx.translate(e.x, e.y + bobY);
     if (e.vx < 0) ctx.scale(-1, 1);
-    const swim = 1 + Math.sin(this.time * (e.isKing ? 11 : 8) + e.phase) * 0.04;
+    // 真实鱼身游动俯仰角 + 尾鳍摆动伸缩 + 水底投影与鱼鳞反光！
+    ctx.rotate(Math.cos(this.time * 4.2 + e.phase) * 0.085);
+    const swim = 1 + Math.sin(this.time * (e.isKing ? 12 : 9) + e.phase) * 0.055;
     ctx.scale(swim, 2 - swim);
     const img = this.images.get(e.isKing ? 'assets/sprites/sprite_boss_perch.png' : 'assets/sprites/sprite_perch.png');
     const fw = e.isKing ? 96 : 68;
     const fh = img && img.naturalWidth > 0 ? fw * (img.naturalHeight / img.naturalWidth) : fw * 0.52;
     if (e.isKing) {
-      const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 46);
-      g.addColorStop(0, 'rgba(255, 214, 102, 0.38)');
+      const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 48);
+      g.addColorStop(0, 'rgba(255, 214, 102, 0.42)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.arc(0, 0, 48, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.shadowColor = 'rgba(2, 12, 16, 0.52)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 7;
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.drawImage(img, -fw * 0.5, -fh * 0.5, fw, fh);
+    }
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    // 鱼身鳞片随水流掠过的青银微光
+    const scaleShine = Math.max(0, Math.sin(this.time * 3.4 + e.phase * 1.7) - 0.65) / 0.35;
+    if (scaleShine > 0.05) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(190, 255, 245, ${(scaleShine * 0.22).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(4, -2, fw * 0.22, fh * 0.16, -0.2, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }

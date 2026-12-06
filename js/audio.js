@@ -208,8 +208,9 @@ export class DredgeAudio {
       else if (this.mode === 'act4') this._playSfxBuffer('gong', 0.68, 1.05);
       else if (this.mode === 'act1') this._playSfxBuffer('relic', 0.42, 0.92);
 
-      const dur = this.mode === 'cutscene' ? 14 : this.mode === 'dock' ? 11 : 13.5;
-      this._playStoryCue(this.mode, dur, false, this.mode === 'act4' ? 0.78 : 0.70);
+      const dur = this.mode === 'cutscene' ? 16 : this.mode === 'dock' ? 16 : 16;
+      // v72：持续轻柔呼吸配乐（loop=true，柔和铺底不断档，与三层自然环境音完美融合！）
+      this._playStoryCue(this.mode, dur, true, this.mode === 'act4' ? 0.62 : this.mode === 'cutscene' ? 0.42 : 0.48);
     }
   }
 
@@ -594,6 +595,54 @@ export class DredgeAudio {
   playPlunge() {
     if (!this.ctx || this.muted) return;
     this._playSfxBuffer('plunge', 0.88, 0.96 + Math.random() * 0.08);
+  }
+
+  // v72 材质专属水下微音效：鱼叉破水、惊鱼甩尾水波、荷花河灯温润铃响
+  playHarpoonWhoosh() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const len = Math.floor(this.ctx.sampleRate * 0.16);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1600, now);
+    bp.frequency.exponentialRampToValueAtTime(380, now + 0.15);
+    const g = this.ctx.createGain();
+    g.gain.value = 0.32;
+    src.connect(bp); bp.connect(g); g.connect(this.sfxBus);
+    src.start(now);
+    this._playSfxBuffer('thud', 0.22, 1.55);
+  }
+
+  playWaterDart() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+    osc.connect(g); g.connect(this.masterFilter);
+    osc.start(now); osc.stop(now + 0.15);
+  }
+
+  playLanternChime() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1046.5 + Math.random() * 120, now);
+    g.gain.setValueAtTime(0.055, now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.45);
+    osc.connect(g); g.connect(this.masterFilter);
+    osc.start(now); osc.stop(now + 0.48);
   }
 
   playCoin() {
