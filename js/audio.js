@@ -11,7 +11,7 @@
 const CUE_URLS = {
   cutscene: './assets/audio/bgm_cutscene.mp3?v=75',
   act1: './assets/audio/bgm_act1_cangcheng.mp3?v=86',
-  act2: './assets/audio/bgm_act2_xiuye.mp3?v=75',
+  act2: './assets/audio/bgm_act2_xiuye.mp3?v=87',
   act3: './assets/audio/bgm_act3_guangfulin.mp3?v=75',
   act4: './assets/audio/bgm_act4_sheshan.mp3?v=75',
   dock: './assets/audio/bgm_dock.mp3?v=75',
