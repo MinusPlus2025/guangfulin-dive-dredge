@@ -1,0 +1,408 @@
+// 《广富林·沉光捕捞》v40 电影级「留白与剧情叙事音景」引擎（对标《旷野之息》《渔帆暗涌》）
+// 彻底告别吵闹循环配乐！核心设计哲学：
+// 1. 留白与真实自然水底声景（轻柔江流、深水低频暗涌、浮升气泡）为底，绝不一直循环放歌！
+// 2. 仅在关键剧情节点与高光时刻「优雅渐入一段乐句，随后自然消融回宁静水声」：
+//    - 幕间剧情对话：极轻柔的电影级暖弦铺底（极低音量不抢戏），第三幕顾清远反目触发震心低锣
+//    - 潜入新水域：奏响 1 段该松江地标专属短乐章（8~10秒），随后淡出归于宁静潜游
+//    - 首次潜入 25m 广富林深渊：触发 1 声悠远深水青铜编钟
+//    - 出土松江传世文物 / 满载回船：奏响清透玉磬/竖琴短乐句
+//    - 秀野巨型四鳃鲈皇现身：紧张战乐动态渐入，击败瞬间收尾归于平静！
+
+const CUE_URLS = {
+  cutscene: './assets/audio/bgm_cutscene.mp3?v=63',
+  act1: './assets/audio/bgm_act1_cangcheng.mp3?v=63',
+  act2: './assets/audio/bgm_act2_xiuye.mp3?v=63',
+  act3: './assets/audio/bgm_act3_guangfulin.mp3?v=63',
+  act4: './assets/audio/bgm_act4_sheshan.mp3?v=63',
+  dock: './assets/audio/bgm_dock.mp3?v=63',
+  boatsong: './assets/audio/song_boatman.mp3?v=42',
+};
+
+const SFX_URLS = {
+  gong: './assets/audio/sfx_gong_boom.mp3?v=36',
+  relic: './assets/audio/sfx_catch_relic.mp3?v=36',
+  fish: './assets/audio/sfx_catch_fish.mp3?v=36',
+  coin: './assets/audio/sfx_coin.mp3?v=36',
+  thud: './assets/audio/sfx_heavy_thud.mp3?v=36',
+};
+
+export class DredgeAudio {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.masterFilter = null;
+    this.musicBus = null;
+    this.musicWarmFilter = null;
+    this.sfxBus = null;
+    this.waterFilter = null;
+    this.waterGain = null;
+
+    this.muted = false;
+    this.started = false;
+    this.mode = 'cutscene';
+    this.actId = 1;
+    this.state = { boss: false, fever: false, bulletTime: false, depth: 0 };
+
+    this.bgmBuffers = new Map();
+    this.sfxBuffers = new Map();
+    this.loadingPromises = new Map();
+
+    this.currentSource = null;
+    this.currentGain = null;
+    this.fadeOutTimer = null;
+    this.deepBellPlayed = false;
+    this.bossMusicActive = false;
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+
+      this.masterFilter = this.ctx.createBiquadFilter();
+      this.masterFilter.type = 'lowpass';
+      this.masterFilter.frequency.value = 16000;
+
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.84;
+
+      // 电影级暖色高频柔化滤波（彻底消除 MIDI 尖刺感，让乐器温润如电影原声！）
+      this.musicWarmFilter = this.ctx.createBiquadFilter();
+      this.musicWarmFilter.type = 'lowpass';
+      this.musicWarmFilter.frequency.value = 4200;
+
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = 0.56;
+
+      this.sfxBus = this.ctx.createGain();
+      this.sfxBus.gain.value = 0.88;
+
+      this.musicBus.connect(this.musicWarmFilter);
+      this.musicWarmFilter.connect(this.masterFilter);
+      this.sfxBus.connect(this.masterFilter);
+      this.masterFilter.connect(this.master);
+      this.master.connect(this.ctx.destination);
+
+      this._startWaterAmbience();
+      this._preloadAll();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  _preloadAll() {
+    for (const [k, url] of Object.entries(CUE_URLS)) {
+      this._loadBuffer(`bgm:${k}`, url, this.bgmBuffers, k);
+    }
+    for (const [k, url] of Object.entries(SFX_URLS)) {
+      this._loadBuffer(`sfx:${k}`, url, this.sfxBuffers, k);
+    }
+  }
+
+  _loadBuffer(cacheKey, url, map, key) {
+    if (map.has(key)) return Promise.resolve(map.get(key));
+    if (this.loadingPromises.has(cacheKey)) return this.loadingPromises.get(cacheKey);
+    const p = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((ab) => this.ctx.decodeAudioData(ab))
+      .then((buf) => {
+        map.set(key, buf);
+        if (cacheKey === `bgm:${this.mode}` && this.started && !this.currentSource) {
+          this._playStoryCue(this.mode, this.mode === 'cutscene' ? 11 : 9, false);
+        }
+        return buf;
+      })
+      .catch(() => null);
+    this.loadingPromises.set(cacheKey, p);
+    return p;
+  }
+
+  // 真实细腻的江南夜水与深渊暗涌环境音（留白时的主角！）
+  _startWaterAmbience() {
+    const rate = this.ctx.sampleRate;
+    const len = rate * 5;
+    const buf = this.ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.02 * w) / 1.02;
+        d[i] = last * 3.2;
+      }
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    this.waterFilter = this.ctx.createBiquadFilter();
+    this.waterFilter.type = 'lowpass';
+    this.waterFilter.frequency.value = 340;
+    this.waterGain = this.ctx.createGain();
+    this.waterGain.gain.value = 0.085;
+    src.connect(this.waterFilter);
+    this.waterFilter.connect(this.waterGain);
+    this.waterGain.connect(this.masterFilter);
+    src.start();
+  }
+
+  startBGM() {
+    this.unlock();
+    this.started = true;
+    this._playStoryCue(this.mode, 10, false);
+  }
+
+  // 切换剧情段落：先奏响该水域专属「听觉地标签名音」，再柔化渐入 13 秒主题乐句，随后优雅留白呼吸！
+  setMode(newMode) {
+    this.mode = CUE_URLS[newMode] ? newMode : 'act1';
+    this.deepBellPlayed = false;
+    this.bossMusicActive = false;
+    if (this.ctx && this.waterFilter && this.waterGain) {
+      const now = this.ctx.currentTime;
+      const wf = this.mode === 'act2' ? 1180 : this.mode === 'act3' ? 200 : this.mode === 'act4' ? 480 : this.mode === 'dock' ? 260 : 360;
+      const wg = this.mode === 'act2' ? 0.21 : this.mode === 'cutscene' ? 0.06 : this.mode === 'act3' ? 0.14 : 0.11;
+      this.waterFilter.frequency.setTargetAtTime(wf, now, 0.35);
+      this.waterGain.gain.setTargetAtTime(wg, now, 0.35);
+    }
+    if (this.started && this.ctx) {
+      // 四大水域切换瞬间的辨识度听觉签名（耳朵一秒听出换场景！）
+      if (this.mode === 'act2') this.playSonar();
+      else if (this.mode === 'act3') this._playSfxBuffer('gong', 0.55, 0.76);
+      else if (this.mode === 'act4') this._playSfxBuffer('gong', 0.68, 1.05);
+      else if (this.mode === 'act1') this._playSfxBuffer('relic', 0.42, 0.92);
+
+      const dur = this.mode === 'cutscene' ? 14 : this.mode === 'dock' ? 11 : 13.5;
+      this._playStoryCue(this.mode, dur, false, this.mode === 'act4' ? 0.78 : 0.70);
+    }
+  }
+
+  setStoryAct(actId) {
+    this.actId = Math.max(1, Math.min(4, actId || 1));
+    this.setMode(`act${this.actId}`);
+  }
+
+  _stopCurrentCue(fadeSec = 0.8) {
+    clearTimeout(this.fadeOutTimer);
+    if (!this.ctx || !this.currentSource || !this.currentGain) return;
+    const now = this.ctx.currentTime;
+    const oldSrc = this.currentSource;
+    const oldGain = this.currentGain;
+    oldGain.gain.cancelScheduledValues(now);
+    oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
+    oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+    setTimeout(() => {
+      try { oldSrc.stop(); } catch (_) {}
+      try { oldSrc.disconnect(); } catch (_) {}
+    }, Math.round(fadeSec * 1000) + 80);
+    this.currentSource = null;
+    this.currentGain = null;
+  }
+
+  // 播放一段非死循环的电影级剧情乐句（自然渐入 → 轻柔呼吸 → 自然消融于水声）
+  _playStoryCue(cueKey, playSeconds = 9.0, loop = false, vol = 0.68) {
+    if (!this.ctx) return;
+    const buf = this.bgmBuffers.get(cueKey);
+    if (!buf) {
+      if (CUE_URLS[cueKey]) this._loadBuffer(`bgm:${cueKey}`, CUE_URLS[cueKey], this.bgmBuffers, cueKey);
+      return;
+    }
+    this._stopCurrentCue(0.75);
+
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = loop;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 1.1);
+
+    src.connect(g);
+    g.connect(this.musicBus);
+    src.start(now);
+
+    this.currentSource = src;
+    this.currentGain = g;
+
+    if (!loop) {
+      const holdMs = Math.max(2000, Math.round((playSeconds - 2.2) * 1000));
+      this.fadeOutTimer = setTimeout(() => {
+        if (this.currentSource === src) {
+          this._stopCurrentCue(2.2); // 2.2 秒极柔和淡出，进入《旷野之息》式宁静留白！
+        }
+      }, holdMs);
+    }
+  }
+
+  // 根据真实潜游剧情状态动态触发音乐（潜入深渊编钟 / Boss 战乐渐入 / 击败归于平静！）
+  setDynamicState({ boss = false, fever = false, bulletTime = false, depth = 0 }) {
+    const prevBT = this.state.bulletTime;
+    this.state = { boss, fever, bulletTime, depth };
+    if (!this.ctx || !this.masterFilter) return;
+    const now = this.ctx.currentTime;
+
+    // 随下潜深度自然收窄水下音场
+    const depthCutoff = Math.max(1600, 16000 - Math.pow(Math.max(0, Math.min(1, depth)), 1.3) * 14000);
+    const targetFreq = bulletTime ? 540 : depthCutoff;
+    this.masterFilter.frequency.setTargetAtTime(targetFreq, now, bulletTime ? 0.06 : 0.22);
+    if (bulletTime && !prevBT) this.playBulletTimeDrop();
+
+    // 首次潜入 25m+ 广富林深渊：触发 1 声空灵青铜编钟短叹（不循环！）
+    if (depth >= 0.52 && !this.deepBellPlayed && !boss) {
+      this.deepBellPlayed = true;
+      this._playStoryCue('act3', 6.5, false, 0.52);
+    }
+
+    // Boss 现身：战乐渐入；Boss 击败或消失：2 秒渐出归于宁静！
+    if (boss && !this.bossMusicActive) {
+      this.bossMusicActive = true;
+      this._playStoryCue('act4', 24, true, 0.62);
+    } else if (!boss && this.bossMusicActive) {
+      this.bossMusicActive = false;
+      this._stopCurrentCue(2.0);
+    }
+  }
+
+  playBoatSong() {
+    this.unlock();
+    this.bossMusicActive = false;
+    this._playStoryCue('boatsong', 28.0, false, 0.85);
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.84, this.ctx.currentTime, 0.05);
+    }
+    return this.muted;
+  }
+
+  _playSfxBuffer(key, vol = 0.82, rate = 1.0) {
+    if (!this.ctx || this.muted) return false;
+    const buf = this.sfxBuffers.get(key);
+    if (!buf) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g);
+    g.connect(this.sfxBus);
+    src.start();
+    return true;
+  }
+
+  playStoryStinger(kind = 'betrayal') {
+    if (!this.ctx || this.muted) return;
+    if (kind === 'betrayal') {
+      this._stopCurrentCue(0.3);
+      this._playSfxBuffer('gong', 0.96, 0.8);
+    } else if (kind === 'guardian') {
+      this._playSfxBuffer('relic', 0.88, 1.0);
+    } else if (kind === 'tycoon') {
+      this._playSfxBuffer('coin', 0.85, 1.02);
+    }
+  }
+
+  playCharacterMotif(speakerId) {
+    if (!this.ctx || this.muted) return;
+    if (speakerId === 'guqingyuan') this._playSfxBuffer('gong', 0.34, 1.12);
+    else if (speakerId === 'chenlao') this._playSfxBuffer('gong', 0.32, 0.82);
+    else if (speakerId === 'axiupo') this._playSfxBuffer('relic', 0.36, 1.18);
+    else if (speakerId === 'suwanqing') this._playSfxBuffer('coin', 0.36, 0.9);
+    else if (speakerId === 'shenbo') this._playSfxBuffer('thud', 0.32, 0.86);
+    else this._playSfxBuffer('fish', 0.34, 0.96);
+  }
+
+  playBulletTimeDrop() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(128, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + 0.5);
+    g.gain.setValueAtTime(0.32, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.6);
+  }
+
+  playSonar() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const jit = 0.88 + Math.random() * 0.22;
+    const len = Math.floor(this.ctx.sampleRate * 0.24);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.32));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1100 * jit, now);
+    bp.frequency.exponentialRampToValueAtTime(320 * jit, now + 0.22);
+    const g = this.ctx.createGain();
+    g.gain.value = 0.24;
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxBus);
+    src.start(now);
+  }
+
+  playWoodClick(pitch = 1.0) {
+    if (!this.ctx || this.muted) return;
+    this._playSfxBuffer('thud', 0.28, 1.32 * pitch);
+  }
+
+  // 顶级视听微交互：悬停码头人物/灯笼时的清脆木磬轻响（《黑帝斯》手感！）
+  playHoverTick() {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(740 + Math.random() * 90, now);
+    osc.frequency.exponentialRampToValueAtTime(1120, now + 0.045);
+    g.gain.setValueAtTime(0.055, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
+  playHit(perfect = false, combo = 1) {
+    if (!this.ctx || this.muted) return;
+    const rate = Math.min(1.22, 0.92 + (combo - 1) * 0.04) * (0.98 + Math.random() * 0.04);
+    if (perfect) this._playSfxBuffer('relic', 0.84, rate);
+    else this._playSfxBuffer('fish', 0.78, rate);
+  }
+
+  playChargeRelease() {
+    if (!this.ctx || this.muted) return;
+    this._playSfxBuffer('relic', 0.7, 1.12);
+    this.playSonar();
+  }
+
+  playMiss() {
+    if (!this.ctx || this.muted) return;
+    this._playSfxBuffer('thud', 0.78, 0.88 + Math.random() * 0.12);
+  }
+
+  playSynergy() {
+    if (!this.ctx || this.muted) return;
+    this._playSfxBuffer('gong', 0.88, 0.95 + Math.random() * 0.08);
+  }
+
+  playCoin() {
+    if (!this.ctx || this.muted) return;
+    this._playSfxBuffer('coin', 0.74, 0.94 + Math.random() * 0.12);
+  }
+}

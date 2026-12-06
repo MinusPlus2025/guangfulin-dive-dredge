@@ -1,0 +1,1170 @@
+// 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
+import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=51';
+import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, resolveTrueEnding } from './story.js?v=47';
+import { ActionEngine } from './engine.js?v=67';
+import { DredgeAudio } from './audio.js?v=63';
+import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
+
+const $ = (id) => document.getElementById(id);
+
+// 仓城行市：松江三大特产低买高卖状态
+const TRADE_GOODS = [
+  { id: 'cloth', name: '松江蓝印花布', base: 180, qty: 0, price: 180, trend: 0 },
+  { id: 'ricewine', name: '仓城十年花雕', base: 240, qty: 0, price: 240, trend: 0 },
+  { id: 'paper', name: '云间书画宣纸', base: 310, qty: 0, price: 310, trend: 0 },
+];
+let marketTrades = 0;
+let boatCustomName = '云间破浪号';
+let storyPath = 'neutral'; // 'neutral' | 'guardian' | 'tycoon'
+const firstDiscoveries = new Set();
+
+// 电影级四幕视觉小说剧情控制器（演出时暂停倒计时，支持命运抉择与一键跳过）
+let vnState = { act: null, idx: 0 };
+
+const MUSIC_LABELS = {
+  act1: '♪ 仓城古筝',
+  act2: '♪ 秀野急流',
+  act3: '♪ 广富林钟',
+  act4: '♪ 佘山战鼓',
+  dock: '♪ 夜泊琵琶',
+  cutscene: '♪ 剧情铺底',
+};
+
+function updateMusicBtn() {
+  const b = $('btnMute');
+  if (!b) return;
+  const ml = t('musicLabels');
+  b.textContent = audio.muted ? ml.muted : (ml[audio.mode] || ml.act1);
+}
+
+function applyLanguage() {
+  const lang = getLang();
+  document.body.classList.toggle('lang-en', lang === 'en');
+  document.title = t('docTitle');
+  const setTxt = (sel, val) => { const el = document.querySelector(sel); if (el) el.textContent = val; };
+  const setHtml = (sel, val) => { const el = document.querySelector(sel); if (el) el.innerHTML = val; };
+
+  setTxt('.title-kicker', t('titleKicker'));
+  setTxt('.cinema-logo', t('titleLogo'));
+  setHtml('.cinema-tagline', t('titleTagline'));
+  const castSpans = document.querySelectorAll('.cinema-cast .cast-mini span');
+  const castLabels = t('cast');
+  castSpans.forEach((sp, i) => { if (castLabels[i]) sp.textContent = castLabels[i]; });
+  setTxt('.cinema-boat-pill label', t('boatLabel'));
+  setTxt('#btnStart', t('startBtn'));
+  setTxt('.brand-tag', t('brandTag'));
+  setTxt('.brand-title', t('brandTitle'));
+  setTxt('#elTimerPill span', t('timerLbl'));
+  setTxt('.score-pill span', t('scoreLbl'));
+  setTxt('#btnDockEarly', t('dockEarlyBtn'));
+  setTxt('#btnGuide', t('guideBtn'));
+  setTxt('#btnJournal', lang === 'en' ? '📜 Journal' : '📜 志略');
+  setHtml('.ctrl-hint', t('ctrlHint'));
+  setTxt('#btnSkipVN', t('vnSkip'));
+  setTxt('.dock-scene-title', t('dockTitle'));
+  setTxt('.dock-sail-quick', t('dockSailQuick'));
+  setTxt('.dock-scene-hint', t('dockHint'));
+  setTxt('#btnCloseDrawer', t('closeDrawer'));
+  setTxt('.hs-life strong', t('hsLifeTitle'));
+  setTxt('.hs-su strong', t('hsSuTitle'));
+  setTxt('.hs-event strong', t('hsEventTitle'));
+  setTxt('.hs-shen strong', t('hsShenTitle'));
+  setTxt('.hs-sail strong', t('hsSailTitle'));
+  setTxt('.hs-sail small', t('hsSailSub'));
+  setTxt('#guideOverlay .kicker', t('guideKicker'));
+  setTxt('#guideOverlay h2', t('guideTitle'));
+  setTxt('#btnCloseGuide', t('guideClose'));
+  const GUIDE_ZH = {
+    keycaps: [
+      ['WASD / 方向键', '360° 自由潜游', '潜入 48 米广富林水底，随时游回水面乌篷船卸货补氧'],
+      ['鼠标左键 (可长按)', '青铜鱼叉 / 蓄力重击', '左键疾射鱼叉，按住 0.4 秒蓄力释放「穿甲重击」撬开明代官银箱'],
+      ['空格 / 鼠标右键', '水下无敌冲刺', '瞬移穿过暗流与鱼群撞击，躲避巨型四鳃鲈皇冲锋'],
+      ['Q / E 键', '撒网 & 凝神子弹时间', 'Q 切换「江南撒网」群捕鱼群与河灯；E 开启 4 秒全场慢动作'],
+    ],
+    chips: [
+      '<b>🫙 广富林古物：</b>良渚玉琮、黑陶鼎、董其昌画卷，高价且计入博物馆图鉴',
+      '<b>🐟 松江四鳃鲈：</b>受惊会逃跑，先用 Q 撒网或蓄力鱼叉精准拦截',
+      '<b>🏮 祈福河灯 / 气眼：</b>触碰或捕获立即补充氧气与时间，深潜续航必备',
+      '<b>⚠️ 水底沉木/铁锚：</b>重物拖慢动作，游回水面乌篷船底即可满载变现！',
+    ],
+  };
+  const gData = lang === 'en' ? GUIDE_EN : GUIDE_ZH;
+  document.querySelectorAll('#guideOverlay .keycap-item').forEach((item, i) => {
+    const g = gData.keycaps[i];
+    if (!g) return;
+    const k = item.querySelector('kbd'); if (k) k.textContent = g[0];
+    const st = item.querySelector('strong'); if (st) st.textContent = g[1];
+    const sp = item.querySelector('span'); if (sp) sp.textContent = g[2];
+  });
+  document.querySelectorAll('#guideOverlay .leg-chip').forEach((ch, i) => {
+    if (gData.chips[i]) ch.innerHTML = gData.chips[i];
+  });
+  setTxt('#btnPoster', t('btnPoster'));
+  setTxt('#btnReplay', t('btnReplay'));
+  if ($('inputBoatName')) {
+    if (lang === 'en' && $('inputBoatName').value === '云间破浪号') $('inputBoatName').value = 'Cloudbreaker';
+    else if (lang === 'zh' && $('inputBoatName').value === 'Cloudbreaker') $('inputBoatName').value = '云间破浪号';
+  }
+  if ($('btnLang')) $('btnLang').textContent = lang === 'en' ? '中文' : 'EN';
+  if ($('btnTitleLang')) $('btnTitleLang').textContent = lang === 'en' ? '🌐 切换中文' : '🌐 EN / English';
+  if ($('btnBoatSong') && !$('btnBoatSong').textContent.includes('…')) $('btnBoatSong').textContent = t('boatSongBtn');
+  updateMusicBtn();
+  if (typeof renderWaterNav === 'function') renderWaterNav();
+}
+
+function playActCutscene(day) {
+  const act = ACTS[day];
+  if (!act) return;
+  audio.actId = day;
+  audio.setMode('cutscene');
+  updateMusicBtn();
+  engine.running = false;
+  vnState = { act, idx: 0 };
+  const actEn = getLang() === 'en' ? ACT_TITLES_EN[day] : null;
+  $('vnActTitle').textContent = actEn ? actEn.title : act.actTitle;
+  $('vnLoc').textContent = actEn ? actEn.loc : act.location;
+  $('cinemaBars')?.classList.add('active');
+  $('vnOverlay').classList.remove('hidden');
+  renderVNLine();
+}
+
+function renderVNLine() {
+  const line = vnState.act.lines[vnState.idx];
+  if (!line) {
+    closeVN();
+    return;
+  }
+  const ch = CHARACTERS[line.speaker] || CHARACTERS.linchuan;
+  // 第三幕顾清远反目瞬间触发震天大锣悬疑重音！
+  if (vnState.act === ACTS[3] && ch.id === 'guqingyuan' && vnState.idx === 2) {
+    audio.playStoryStinger('betrayal');
+  } else {
+    audio.playCharacterMotif(ch.id);
+  }
+  $('vnPortrait').src = ch.avatar;
+  const isEn = getLang() === 'en';
+  const chEn = isEn ? CHARACTERS_EN[ch.id] : null;
+  $('vnSpeaker').textContent = chEn ? chEn.name : ch.name;
+  $('vnSpeaker').style.color = ch.color;
+  $('vnRole').textContent = chEn ? chEn.role : ch.role;
+  const actKey = Object.keys(ACTS).find((k) => ACTS[k] === vnState.act);
+  const enLines = isEn && actKey ? ACTS_EN[actKey] : null;
+  $('vnText').textContent = (enLines && enLines[vnState.idx]) ? enLines[vnState.idx] : line.text;
+
+  const chBox = $('vnChoices');
+  const nextRow = $('vnNextRow');
+  const CHOICES_EN = {
+    2: {
+      optA: {
+        label: '[Guard Heritage] Catalog every relic & confront the mastermind! (All Silver +15%)',
+        bonusText: 'You grip your grandfather’s harpoon—swearing every Songjiang treasure will stay in the Guangfulin Museum!',
+      },
+      optB: {
+        label: '[Merchant Path] Leverage Su Wanqing’s trade routes for a faster hull! (+380 Ag now)',
+        bonusText: 'Su Wanqing hands you Cangcheng silver notes: "Bigger hull, bigger voice—bring back a full haul tonight!"',
+      },
+    },
+    3: {
+      optA: {
+        label: '[Save the Roots] Join Curator Chen to rescue the Liangzhu Jade Cong first! (All Silver +15%)',
+        bonusText: 'Curator Chen smiles through tears: "Just like your grandfather Lin Yuanzhou—dive now!"',
+      },
+      optB: {
+        label: '[Cut His Supply] Pry open Gu Qingyuan’s sunken silver coffers first! (+380 Ag now)',
+        bonusText: 'Old Shen slaps the rail: "Starve his smuggling funds—let’s see how he charters a barge out of Huangpu!"',
+      },
+    },
+  };
+
+  if (line.choice) {
+    nextRow.classList.add('hidden');
+    chBox.classList.remove('hidden');
+    chBox.innerHTML = '';
+    const chEnAct = isEn && actKey ? CHOICES_EN[actKey] : null;
+    for (const key of ['optA', 'optB']) {
+      const opt = line.choice[key];
+      const optEn = chEnAct ? chEnAct[key] : null;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'vn-choice-btn';
+      b.textContent = optEn ? optEn.label : opt.label;
+      b.addEventListener('click', () => {
+        storyPath = opt.path;
+        if (opt.path === 'guardian') {
+          engine.museumMult = +(engine.museumMult + 0.15).toFixed(2);
+        } else {
+          engine.score += 380;
+          $('elScore').textContent = `${engine.score}`;
+        }
+        audio.playStoryStinger(opt.path);
+        chBox.classList.add('hidden');
+        nextRow.classList.remove('hidden');
+        $('vnText').textContent = optEn ? optEn.bonusText : opt.bonusText;
+        $('btnNextVN').textContent = t('vnStartDive');
+      });
+      chBox.appendChild(b);
+    }
+  } else {
+    chBox.classList.add('hidden');
+    nextRow.classList.remove('hidden');
+    $('btnNextVN').textContent = vnState.idx >= vnState.act.lines.length - 1 ? t('vnStartDive') : t('vnNext');
+  }
+}
+
+function closeVN() {
+  $('vnOverlay').classList.add('hidden');
+  $('cinemaBars')?.classList.remove('active');
+  if (engine.timeLeft > 0) {
+    engine.running = true;
+    audio.setStoryAct(engine.waterIdx + 1);
+    updateMusicBtn();
+    const w = WATERS[engine.waterIdx];
+    const sh = SCENE_HISTORY[w.id];
+    const shEn = getLang() === 'en' ? SCENE_HISTORY_EN[w.id] : null;
+    if (sh) showLiveCallout(sh.speaker, shEn ? shEn.line : sh.line, shEn ? shEn.tag : sh.tag);
+  }
+}
+
+let calloutTimer = null;
+function showLiveCallout(speakerId, text, histTag = '') {
+  const ch = CHARACTERS[speakerId] || CHARACTERS.linchuan;
+  const isEn = getLang() === 'en';
+  const chEn = isEn ? CHARACTERS_EN[ch.id] : null;
+  audio.playCharacterMotif(ch.id);
+  $('lcAvatar').src = ch.avatar;
+  $('lcName').textContent = chEn ? chEn.name : ch.name;
+  $('lcName').style.color = ch.color;
+  $('lcHistTag').textContent = histTag || (chEn ? chEn.role : ch.role);
+  $('lcText').textContent = text;
+  $('liveCallout').classList.remove('hidden');
+  clearTimeout(calloutTimer);
+  calloutTimer = setTimeout(() => $('liveCallout').classList.add('hidden'), 6500);
+}
+
+$('btnNextVN').addEventListener('click', () => {
+  audio.playWoodClick(1.1);
+  vnState.idx += 1;
+  renderVNLine();
+});
+$('btnSkipVN').addEventListener('click', () => {
+  audio.playWoodClick(0.95);
+  closeVN();
+});
+
+const canvas = $('gameCanvas');
+const audio = new DredgeAudio();
+
+let relicToastTimer = null;
+function showRelicToast(relicId) {
+  const def = RELICS[relicId];
+  if (!def) return;
+  const isEn = getLang() === 'en';
+  const rName = isEn ? (RELIC_NAMES_EN[relicId] || def.name) : def.name;
+  const rEra = isEn ? (RELIC_ERA_EN[relicId] || def.era) : def.era;
+  const kEl = document.querySelector('#relicToast .rt-kicker');
+  if (kEl) kEl.textContent = isEn ? '✦ GUANGFULIN RELIC CATALOGED ✦' : '✦ 广富林水下文物入藏 ✦';
+  $('rtImg').src = def.image;
+  $('rtName').textContent = rName;
+  $('rtEra').textContent = isEn ? `${rEra} · Base ${def.value} Ag` : `${def.era} · 基础估价 ${def.value}两`;
+  $('relicToast').classList.remove('hidden');
+  clearTimeout(relicToastTimer);
+  relicToastTimer = setTimeout(() => $('relicToast').classList.add('hidden'), 3200);
+  const rh = RELIC_HISTORY_CALLOUTS[relicId];
+  if (rh) {
+    const lineEn = isEn ? RELIC_CALLOUTS_EN[relicId] : null;
+    showLiveCallout(rh.speaker, lineEn || rh.line, isEn ? `${rEra} · Heritage` : `${def.era} · 历史实景`);
+  }
+}
+
+const engine = new ActionEngine(canvas, audio, {
+  onHud: syncHud,
+  onRelicFound: showRelicToast,
+  onLiveCallout: (sp, txt) => showLiveCallout(sp, txt, getLang() === 'en' ? 'Midnight Alert' : '子时危机'),
+  onNightEnd: handleNightEnd,
+});
+
+function renderWaterNav() {
+  const nav = $('waterNav');
+  nav.innerHTML = '';
+  WATERS.forEach((w, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `water-tab ${engine.waterIdx === idx ? 'active' : ''}`;
+    const wNames = t('waters');
+    b.textContent = wNames[idx] || w.name;
+    b.addEventListener('click', () => {
+      audio.unlock();
+      audio.setStoryAct(idx + 1);
+      updateMusicBtn();
+      engine.switchWaterLive(idx);
+      renderWaterNav();
+      const sh = SCENE_HISTORY[w.id];
+      const shEn = getLang() === 'en' ? SCENE_HISTORY_EN[w.id] : null;
+      if (sh) showLiveCallout(sh.speaker, shEn ? shEn.line : sh.line, shEn ? shEn.tag : sh.tag);
+    });
+    nav.appendChild(b);
+  });
+}
+
+function syncHud(info) {
+  const isEn = getLang() === 'en';
+  const wNames = t('waters');
+  $('elDay').textContent = isEn ? `Night ${info.day}/${info.maxDays}` : `第 ${info.day} / ${info.maxDays} 夜`;
+  $('elWaterLabel').textContent = wNames[info.waterIdx] || WATERS[info.waterIdx].name;
+  $('elTimer').textContent = `${info.timeLeft}s`;
+  $('elTimerPill').classList.toggle('urgent', info.timeLeft <= 10);
+  $('elScore').textContent = `${info.score}`;
+  const goalEl = $('elGoal');
+  if (goalEl) {
+    goalEl.textContent = info.goalCleared
+      ? (isEn ? 'Goal ✓' : '目标达成 ✓')
+      : (isEn ? `Goal ${info.nightScore}/${info.targetScore}` : `目标 ${info.nightScore}/${info.targetScore}`);
+  }
+  const mBtn = $('btnMuseum');
+  if (mBtn) mBtn.innerHTML = `${t('museumLbl')} <span id="elMuseum">${info.museumCount}/6</span>`;
+  const ff = $('elFeverFill');
+  if (ff) ff.style.width = `${Math.round((info.feverRatio || 0) * 100)}%`;
+
+  // 更新双武器按钮状态与左上悬赏条
+  const wb = $('btnWeapon');
+  if (wb) {
+    const isNet = info.weapon === 'net';
+    wb.textContent = isNet ? t('weaponNet') : t('weaponHarpoon');
+    wb.classList.toggle('net-mode', isNet);
+  }
+  if (info.bounty) {
+    $('bountyBar').classList.remove('hidden');
+    $('elBountyText').textContent = info.bounty.title;
+    $('elBountyProg').textContent = `${info.bounty.progress}/${info.bounty.need}`;
+    $('elBountyReward').textContent = isEn ? `+${info.bounty.reward} Ag` : `+${info.bounty.reward}两`;
+  }
+
+  // 新手 3 步无干扰互动指引条
+  const tc = $('tutCoach');
+  if (tc) {
+    if (info.day === 1 && info.tutStep < 3 && !info.hasBanner && info.timeLeft > 50) {
+      tc.classList.remove('hidden');
+      const steps = isEn
+        ? [
+            ['Tip 1/3', 'WASD to swim · L-Click 360° Harpoon (Hold to charge & crack Ming Iron Chests)!'],
+            ['Tip 2/3', 'Press Space / R-Click to Dash, or Q to switch to Cast Net for perch & lotus lanterns!'],
+            ['Tip 3/3', 'When your basket is full or O₂ runs low, swim up to the Wupeng Boat to bank loot!'],
+          ]
+        : [
+            ['指引 1/3', 'WASD / 方向键自由潜游，鼠标 360° 瞄准，左键射青铜鱼叉（长按蓄力撬官匣）！'],
+            ['指引 2/3', '按 空格 / 右键 水下冲刺闪避，或按 Q 切「🕸 江南撒网」群捕四鳃鲈与补氧河灯！'],
+            ['指引 3/3', '渔篓装满或氧气偏低时，游回水面「乌篷船底」自动卸货变现并补满氧气！'],
+          ];
+      $('elTutStep').textContent = steps[info.tutStep][0];
+      $('elTutText').textContent = steps[info.tutStep][1];
+    } else {
+      tc.classList.add('hidden');
+    }
+  }
+
+  const cp = $('elComboPill');
+  if (info.fever) {
+    cp.classList.remove('hidden');
+    cp.innerHTML = isEn ? `🔥 GOLDEN FEVER <strong>×${info.combo}</strong>` : `🔥 黄金狂潮 <strong>×${info.combo}</strong>`;
+  } else if (info.combo >= 2) {
+    cp.classList.remove('hidden');
+    cp.innerHTML = isEn ? `Combo <strong>×${info.combo}</strong>` : `连击 <strong>×${info.combo}</strong>`;
+  } else {
+    cp.classList.add('hidden');
+  }
+
+  const sb = $('btnSkill');
+  if (sb) {
+    if (info.bulletTime) {
+      sb.textContent = t('skillActive');
+      sb.classList.remove('cd');
+    } else if (info.skillCd > 0) {
+      sb.textContent = getLang() === 'en' ? `Focus CD (${info.skillCd}s)` : `凝神冷却 (${info.skillCd}s)`;
+      sb.classList.add('cd');
+    } else {
+      sb.textContent = t('skillReady');
+      sb.classList.remove('cd');
+    }
+  }
+}
+
+function renderBuildBadges() {
+  const box = $('buildBadges');
+  box.innerHTML = '';
+  for (const c of engine.build.cards) {
+    const span = document.createElement('span');
+    span.className = 'badge-chip';
+    span.textContent = `${c.icon} ${c.name}`;
+    box.appendChild(span);
+  }
+}
+
+function renderNightFeast() {
+  const bag = engine.nightBag;
+  const relicTotal = bag.wine + bag.mirror + bag.pottery + bag.scroll + bag.yucong;
+  $('elBagSummary').textContent = `今夜渔获：四鳃鲈 ${bag.perch} · 鲈王 ${bag.kingPerch} · 文物 ${relicTotal}（展陈加成 ×${engine.museumMult.toFixed(2)}）`;
+  $('elShopSilver').textContent = `可用纹银：${engine.score} 两（当前船只：${engine.currentBoatDef().name}）`;
+  $('elDraftSub').textContent = `本夜斩获 ${engine.nightScore} 两 · 累计纹银 ${engine.score} 两`;
+
+  const recipes = [
+    {
+      id: 'feast_steamed',
+      name: '御膳清蒸四鳃鲈',
+      desc: '消耗 2 条四鳃鲈合成松江名菜，立赚 +520 两纹银！',
+      can: bag.perch >= 2,
+      run: () => {
+        bag.perch -= 2;
+        engine.score += 520;
+        firstDiscoveries.add('御膳清蒸四鳃鲈');
+        audio.playCoin();
+      },
+    },
+    {
+      id: 'feast_drunken',
+      name: '醉鲈云间玉露宴',
+      desc: '合成：黄金鲈王（或四鳃鲈+米酒）触发「江南至味」，暴赚 +920 两！',
+      can: bag.kingPerch >= 1 || (bag.perch >= 1 && bag.wine >= 1),
+      run: () => {
+        if (bag.kingPerch >= 1) bag.kingPerch -= 1;
+        else { bag.perch -= 1; bag.wine -= 1; }
+        engine.score += 920;
+        firstDiscoveries.add('醉鲈云间玉露宴');
+        audio.playSynergy();
+      },
+    },
+    {
+      id: 'feast_exhibit',
+      name: '玉琮映星·广富林特展',
+      desc: '捐展 1 件沉水文物合成镇馆奇珍，永久提升全松江水域收益 +25%！',
+      can: relicTotal >= 1,
+      run: () => {
+        for (const k of ['wine', 'mirror', 'pottery', 'scroll', 'yucong']) {
+          if (bag[k] >= 1) { bag[k] -= 1; break; }
+        }
+        engine.museumMult = +(engine.museumMult + 0.25).toFixed(2);
+        firstDiscoveries.add('玉琮映星·广富林特展');
+        audio.playSynergy();
+      },
+    },
+  ];
+
+  const grid = $('feastGrid');
+  grid.innerHTML = '';
+  for (const r of recipes) {
+    const isNew = !firstDiscoveries.has(r.name);
+    const card = document.createElement('div');
+    card.className = 'feast-card';
+    card.innerHTML = `
+      <div><h4>${r.name}${isNew ? '<span class="first-disc-tag">✦ 首次发现</span>' : '<span class="first-disc-tag">✓ 已录</span>'}</h4><p>${r.desc}</p></div>
+      <button class="feast-btn" type="button" ${r.can ? '' : 'disabled'}>${r.can ? '合成 / 展陈' : '今夜食材不足'}</button>
+    `;
+    card.querySelector('.feast-btn').addEventListener('click', () => {
+      if (!r.can) return;
+      r.run();
+      $('elScore').textContent = `${engine.score}`;
+      renderNightFeast();
+      renderShipyard();
+    });
+    grid.appendChild(card);
+  }
+}
+
+function renderShipyard() {
+  const grid = $('shipyardGrid');
+  grid.innerHTML = '';
+  $('elShopSilver').textContent = `可用纹银：${engine.score} 两（当前船只：${engine.currentBoatDef().name}）`;
+
+  // 1. 下一艘可升级的新船
+  const nextBoat = BOATS.find((b) => b.cost > 0 && b.id !== engine.boatId && !(engine.boatId === 'blue_sail' && b.id === 'bronze_barge'));
+  if (nextBoat) {
+    const canBuy = engine.score >= nextBoat.cost;
+    const c = document.createElement('div');
+    c.className = 'feast-card';
+    c.innerHTML = `
+      <div><h4>⛵ 换购：${nextBoat.name}</h4><p>${nextBoat.desc}</p></div>
+      <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? `购买新船（${nextBoat.cost} 两）` : `需 ${nextBoat.cost} 两纹银`}</button>
+    `;
+    c.querySelector('button').addEventListener('click', () => {
+      if (engine.score < nextBoat.cost) return;
+      engine.score -= nextBoat.cost;
+      engine.boatId = nextBoat.id;
+      audio.playSynergy();
+      $('elScore').textContent = `${engine.score}`;
+      renderNightFeast();
+      renderShipyard();
+    });
+    grid.appendChild(c);
+  }
+
+  // 2. 尚未购置的捕捞神兵工具（最多展示 2 项保持 3 列清爽！）
+  const availTools = TOOLS.filter((t) => !engine.ownedTools.has(t.id)).slice(0, nextBoat ? 2 : 3);
+  for (const tool of availTools) {
+    const canBuy = engine.score >= tool.cost;
+    const c = document.createElement('div');
+    c.className = 'feast-card';
+    c.innerHTML = `
+      <div><h4>${tool.icon} ${tool.name}</h4><p>${tool.desc}</p></div>
+      <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? `购置工具（${tool.cost} 两）` : `需 ${tool.cost} 两纹银`}</button>
+    `;
+    c.querySelector('button').addEventListener('click', () => {
+      if (engine.score < tool.cost) return;
+      engine.score -= tool.cost;
+      engine.ownedTools.add(tool.id);
+      tool.apply(engine.build);
+      audio.playSynergy();
+      $('elScore').textContent = `${engine.score}`;
+      renderNightFeast();
+      renderShipyard();
+    });
+    grid.appendChild(c);
+  }
+}
+
+function renderPierDilemma() {
+  const ev = PIER_EVENTS[(engine.day - 1) % PIER_EVENTS.length];
+  const box = $('dilemmaBox');
+  box.classList.remove('hidden');
+  $('dlTitle').textContent = ev.title;
+  $('dlDesc').textContent = ev.desc;
+  const acts = $('dlActions');
+  const res = $('dlResult');
+  acts.innerHTML = '';
+  res.classList.add('hidden');
+
+  const resolve = (opt) => {
+    if (opt.cost > 0 && engine.score < opt.cost) return;
+    engine.score -= opt.cost;
+    let msg = '';
+    if (opt.kind === 'gamble_box') {
+      if (Math.random() < 0.65) {
+        engine.score += 920;
+        engine.museum.add('yucong');
+        audio.playSynergy();
+        msg = '✦ 鸿运当头！漆木匣中竟藏着稀世「良渚神徽玉琮」，净赚 +600 两并入藏图鉴！';
+      } else {
+        audio.playMiss();
+        msg = '遗憾！匣中只是几片古陶残片，损失 320 两，权当长了眼力。';
+      }
+    } else if (opt.kind === 'scholar_buff') {
+      engine.museumMult = +(engine.museumMult + 0.2).toFixed(2);
+      audio.playSynergy();
+      msg = `✦ 书生赠你「董其昌藏画密图」，全松江水域收益永久提升至 ×${engine.museumMult.toFixed(2)}！`;
+    } else if (opt.kind === 'storm_lamp') {
+      engine.build.extraTime += 10;
+      engine.build.extraKingFish += 1;
+      audio.playSynergy();
+      msg = '✦ 已加装夜航驱浪灯！下夜航行时间 +10 秒且额外刷新 1 条黄金鲈王！';
+    } else {
+      engine.score += 120;
+      audio.playCoin();
+      msg = '稳健行事，收下 120 两茶水钱留作买船本钱。';
+    }
+    $('elScore').textContent = `${engine.score}`;
+    const evBadge = $('hsEventBadge');
+    if (evBadge) evBadge.textContent = '奇遇已结 ✓';
+    acts.innerHTML = '';
+    res.textContent = msg;
+    res.classList.remove('hidden');
+    renderNightFeast();
+    renderShipyard();
+  };
+
+  for (const opt of [ev.optA, ev.optB]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'feast-btn';
+    b.textContent = opt.label;
+    b.disabled = opt.cost > 0 && engine.score < opt.cost;
+    b.addEventListener('click', () => resolve(opt));
+    acts.appendChild(b);
+  }
+}
+
+function rollMarketPrices() {
+  let hotName = '';
+  for (const g of TRADE_GOODS) {
+    const mult = 0.72 + Math.random() * 0.72; // 0.72x ~ 1.44x 波动
+    g.price = Math.round((g.base * mult) / 10) * 10;
+    g.trend = g.price >= g.base * 1.15 ? 1 : g.price <= g.base * 0.88 ? -1 : 0;
+    if (g.trend === 1) hotName = g.name;
+  }
+  $('elMarketHint').textContent = hotName
+    ? `📈 今夜「${hotName}」暴涨，适合高价抛售！`
+    : '📉 今夜多款特产跌价，正是抄底囤货良机！';
+}
+
+function renderMarket() {
+  const grid = $('marketGrid');
+  grid.innerHTML = '';
+  for (const g of TRADE_GOODS) {
+    const tag =
+      g.trend === 1
+        ? '<span class="market-price-up">↑ 暴涨</span>'
+        : g.trend === -1
+          ? '<span class="market-price-down">↓ 跌价抄底</span>'
+          : '<span>— 平稳</span>';
+    const c = document.createElement('div');
+    c.className = 'feast-card';
+    c.innerHTML = `
+      <div>
+        <h4>${g.name} · ${g.price}两 ${tag}</h4>
+        <p>基准 ${g.base}两 · 当前持仓：<strong>${g.qty}</strong> 件</p>
+      </div>
+      <div class="trade-row">
+        <button class="feast-btn btn-buy" type="button" ${engine.score < g.price ? 'disabled' : ''}>买入</button>
+        <button class="feast-btn btn-sell" type="button" ${g.qty <= 0 ? 'disabled' : ''}>卖出</button>
+      </div>
+    `;
+    c.querySelector('.btn-buy').addEventListener('click', () => {
+      if (engine.score < g.price) return;
+      engine.score -= g.price;
+      g.qty += 1;
+      marketTrades += 1;
+      audio.playWoodClick(1.2);
+      $('elScore').textContent = `${engine.score}`;
+      renderMarket();
+      renderShipyard();
+    });
+    c.querySelector('.btn-sell').addEventListener('click', () => {
+      if (g.qty <= 0) return;
+      g.qty -= 1;
+      engine.score += g.price;
+      marketTrades += 1;
+      audio.playCoin();
+      $('elScore').textContent = `${engine.score}`;
+      renderMarket();
+      renderShipyard();
+    });
+    grid.appendChild(c);
+  }
+}
+
+const HOTSPOT_META = {
+  life: {
+    avatar: 'assets/char_shenbo.jpg',
+    speaker: 'shenbo',
+    title: '仓城烟火 · 夜泊生活小景',
+    quote: '“忙完一趟深潜，先坐下喝碗温酒、听听松江老城里的家长里短吧。”',
+  },
+  feast: {
+    avatar: 'assets/char_suwanqing.jpg',
+    speaker: 'suwanqing',
+    title: '苏晚晴 · 秀野夜宴',
+    quote: '“刚出水的四鳃鲈与古物，趁热烹制或设展，才值仓城头等身价！”',
+  },
+  event: {
+    avatar: 'assets/char_guqingyuan.jpg',
+    speaker: 'guqingyuan',
+    title: '大仓桥洞 · 密信奇遇',
+    quote: '“子夜桥洞下的每笔买卖与密信，都可能改写明日松江水道的风向。”',
+  },
+  shipyard: {
+    avatar: 'assets/char_shenbo.jpg',
+    speaker: 'shenbo',
+    title: '沈伯 · 仓城船坊与行市',
+    quote: '“想下广富林深潭，先换条好船、备齐神兵，顺手把松江特产趁低收高卖！”',
+  },
+  draft: {
+    avatar: 'assets/char_linchuan.jpg',
+    speaker: 'linchuan',
+    title: '林川 · 掌舵择一秘宝即刻启航',
+    quote: '“选定今夜压舱秘宝，咱们这就解缆驶入下一片松江古水域！”',
+  },
+};
+
+function openDockHotspot(name) {
+  const meta = HOTSPOT_META[name];
+  if (!meta) return;
+  audio.playCharacterMotif(meta.speaker);
+  $('ddAvatar').src = meta.avatar;
+  $('ddTitle').textContent = meta.title;
+  $('ddQuote').textContent = meta.quote;
+  $('paneLife').classList.toggle('hidden', name !== 'life');
+  $('paneFeast').classList.toggle('hidden', name !== 'feast');
+  $('paneEvent').classList.toggle('hidden', name !== 'event');
+  $('paneShipyard').classList.toggle('hidden', name !== 'shipyard');
+  $('paneDraft').classList.toggle('hidden', name !== 'draft');
+  $('dockDrawer').classList.remove('hidden');
+}
+
+// 唱响《云间夜泊船歌》并在大仓桥月色水面上同步飘出四句诗意唱词！
+let boatSongTimers = [];
+function playBoatSongWithLyrics() {
+  boatSongTimers.forEach((t) => clearTimeout(t));
+  boatSongTimers = [];
+  audio.playBoatSong();
+  const box = $('boatSongLyric');
+  const btn = $('btnBoatSong');
+  if (btn) btn.textContent = '🎵 正在吟唱《云间夜泊船歌》…';
+  if (box) box.classList.remove('hidden');
+  const lyrics = t('boatLyrics');
+  BOAT_SONG_LYRICS.forEach((item, idx) => {
+    boatSongTimers.push(
+      setTimeout(() => {
+        if (box) {
+          box.textContent = lyrics[idx] || item.text;
+          box.classList.remove('lyric-pop');
+          void box.offsetWidth;
+          box.classList.add('lyric-pop');
+        }
+      }, item.ms)
+    );
+  });
+  boatSongTimers.push(
+    setTimeout(() => {
+      if (box) box.classList.add('hidden');
+      if (btn) btn.textContent = t('boatSongReplay');
+    }, 27600)
+  );
+}
+
+$('btnBoatSong').addEventListener('click', playBoatSongWithLyrics);
+
+function renderLifeVignette() {
+  const v = LIFE_VIGNETTES[(engine.day - 1) % LIFE_VIGNETTES.length];
+  if (!v) return;
+  HOTSPOT_META.life.avatar = v.avatar;
+  HOTSPOT_META.life.speaker = v.speaker;
+  HOTSPOT_META.life.title = v.title;
+  $('lifeTitle').textContent = `🍵 ${v.title}`;
+  $('lifeDesc').textContent = v.desc;
+  const acts = $('lifeActions');
+  const res = $('lifeResult');
+  acts.innerHTML = '';
+  res.classList.add('hidden');
+  const badge = $('hsLifeBadge');
+  if (badge) badge.textContent = '炭炉热酒正暖 !';
+
+  const pick = (opt) => {
+    if (opt.kind === 'o2_buff') {
+      engine.bonusO2 += 18;
+      engine.diver.maxO2 += 18;
+    } else if (opt.kind === 'silver_clue') {
+      engine.score += 260;
+      $('elScore').textContent = `${engine.score}`;
+    } else if (opt.kind === 'speed_buff') {
+      engine.build.fireSpeed = Math.round(engine.build.fireSpeed * 1.15);
+      engine.build.reelSpeed = Math.round(engine.build.reelSpeed * 1.15);
+    } else if (opt.kind === 'sing_boost') {
+      engine.museumMult = +(engine.museumMult + 0.15).toFixed(2);
+      playBoatSongWithLyrics();
+    } else if (opt.kind === 'finale_power') {
+      engine.museumMult = +(engine.museumMult + 0.2).toFixed(2);
+      engine.build.feverThreshold = Math.max(2, engine.build.feverThreshold - 1);
+    } else if (opt.kind === 'finale_time') {
+      engine.build.extraTime += 12;
+    }
+    audio.playSynergy();
+    acts.innerHTML = '';
+    res.textContent = `✦ ${opt.result}`;
+    res.classList.remove('hidden');
+    if (badge) badge.textContent = '夜话已暖 ✓';
+    renderShipyard();
+  };
+
+  for (const opt of [v.optA, v.optB]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'feast-btn';
+    b.textContent = opt.label;
+    b.addEventListener('click', () => pick(opt));
+    acts.appendChild(b);
+  }
+}
+
+function closeDockDrawer() {
+  audio.playWoodClick(0.95);
+  $('dockDrawer').classList.add('hidden');
+}
+
+document.querySelectorAll('[data-hotspot]').forEach((b) => {
+  b.addEventListener('click', () => openDockHotspot(b.dataset.hotspot));
+});
+$('btnCloseDrawer').addEventListener('click', closeDockDrawer);
+
+function handleNightEnd() {
+  audio.playCoin();
+  audio.setMode('dock');
+  updateMusicBtn();
+  if (engine.day >= engine.maxDays) {
+    for (const g of TRADE_GOODS) {
+      if (g.qty > 0) { engine.score += g.qty * g.price; g.qty = 0; }
+    }
+    showFinale();
+    return;
+  }
+  const isEn = getLang() === 'en';
+  const nextWaterIdx = engine.day % WATERS.length;
+  const nextWater = WATERS[nextWaterIdx];
+  const nextWaterName = isEn ? (t('waters')[nextWaterIdx] || nextWater.name) : nextWater.name;
+  $('elDraftKicker').textContent = isEn
+    ? `✦ NIGHT ${engine.day} DOCKED · NEXT: ${nextWaterName.toUpperCase()} ✦`
+    : `✦ 第 ${engine.day} 夜归航 · 下一站：${nextWater.name} ✦`;
+  const evBadge = $('hsEventBadge');
+  if (evBadge) evBadge.textContent = isEn ? 'New Encounter !' : '今夜有新奇遇 !';
+  rollMarketPrices();
+  renderLifeVignette();
+  renderPierDilemma();
+  renderNightFeast();
+  renderMarket();
+  renderShipyard();
+  $('dockDrawer').classList.add('hidden');
+  // 归航踏上仓城古渡瞬间，自动轻轻响起《云间夜泊船歌》与月色飘浮歌词！
+  playBoatSongWithLyrics();
+
+  // 随机抽取 3 张尚未满级的肉鸽流派卡
+  const pool = ROGUE_CARDS.filter((c) => !(c.id === 'twin_hook' && engine.build.twinHook));
+  const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
+  const grid = $('draftCards');
+  grid.innerHTML = '';
+
+  for (const card of shuffled) {
+    const el = document.createElement('div');
+    el.className = 'rogue-card tarot-card';
+    el.innerHTML = `
+      <div>
+        <div class="rc-top"><span class="rc-icon">${card.icon}</span><span class="rc-tag">${card.tag}</span></div>
+        <h3>${card.name}</h3>
+        <p>${card.desc}</p>
+      </div>
+      <div class="rc-pick">${isEn ? 'Equip Relic Build & Sail Next Night →' : '装备此流派并启航下一夜 →'}</div>
+    `;
+    el.addEventListener('click', () => {
+      card.apply(engine.build);
+      engine.build.cards.push(card);
+      renderBuildBadges();
+      audio.playSynergy();
+      $('dockDrawer').classList.add('hidden');
+      $('draftOverlay').classList.add('hidden');
+      engine.day += 1;
+      engine.startNight((engine.day - 1) % WATERS.length);
+      renderWaterNav();
+      playActCutscene(engine.day);
+    });
+    grid.appendChild(el);
+  }
+  $('draftOverlay').classList.remove('hidden');
+}
+
+function openJournal() {
+  engine.running = false;
+  const isEn = getLang() === 'en';
+  $('jnKicker').textContent = isEn ? '✦ SONGJIANG CHRONICLE · QUESTS & BONDS ✦' : '✦ 云间沉光手札 · 主线任务与人物关系 ✦';
+  $('jnTitle').textContent = isEn ? 'Main Investigation & Character Relationships' : '松江旧案 · 剧情脉络与人物图谱';
+  $('jnQuestHead').textContent = isEn ? '🧭 Main Story Quests' : '🧭 主线调查任务';
+  $('jnBondHead').textContent = isEn ? '🕸 Character Relationships (6)' : '🕸 六大松江人物关系';
+  $('btnCloseJournal').textContent = isEn ? 'Resume Dive ✕' : '返回水下 ✕';
+
+  const quests = isEn
+    ? [
+        { day: 1, title: 'Act I · Survey Ming Dacang Bridge', desc: 'Raise grandfather’s clues & reach Night 1 silver goal (1,800 Ag).' },
+        { day: 2, title: 'Act II · Truth of Xiuye Rapids', desc: 'Investigate the severed lifeline from 12 years ago & choose your path.' },
+        { day: 3, title: 'Act III · Expose Smuggling in Guangfulin', desc: 'Join Curator Chen to thwart Gu Qingyuan’s forged export permits.' },
+        { day: 4, title: 'Act IV · Final Intercept at Sheshan', desc: 'Stop the smuggling barge beneath Fangta Pagoda & reclaim the relics.' },
+      ]
+    : [
+        { day: 1, title: '第一幕 · 勘察明代大仓桥', desc: '深潜打捞祖父林远舟留下的唐代铜镜暗记，达成首夜 1800 两目标。' },
+        { day: 2, title: '第二幕 · 查明秀野断缆真相', desc: '揭开十二年前暴雨夜救生缆被割断的旧案，抉择护宝或商道。' },
+        { day: 3, title: '第三幕 · 广富林反目护宝', desc: '携手陈老馆长当面戳穿顾清远伪造海外借展批文的走私阴谋。' },
+        { day: 4, title: '第四幕 · 佘山方塔终局截船', desc: '在北宋方塔与西佘山天文台水域拦下走私暗船，守护四千年文脉。' },
+      ];
+  const qBox = $('journalQuests');
+  qBox.innerHTML = '';
+  for (const q of quests) {
+    const cls = engine.day > q.day ? 'done' : engine.day === q.day ? 'active' : '';
+    const tag = engine.day > q.day ? (isEn ? ' ✓ Done' : ' ✓ 已完成') : engine.day === q.day ? (isEn ? ' · Active' : ' · 进行中') : (isEn ? ' · Locked' : ' · 待解锁');
+    const div = document.createElement('div');
+    div.className = `quest-item ${cls}`;
+    div.innerHTML = `<strong>${q.title}<span style="opacity:.75;font-weight:500">${tag}</span></strong><p>${q.desc}</p>`;
+    qBox.appendChild(div);
+  }
+
+  const betrayed = engine.day >= 3;
+  const bonds = [
+    { id: 'linchuan', relZh: '主角 · 林远舟之孙', relEn: 'Protagonist · Grandson of Lin Yuanzhou', stZh: '提灯寻真', stEn: 'Lantern Seeker', hostile: false },
+    { id: 'shenbo', relZh: '祖父挚友 · 守船老舵', relEn: 'Grandfather’s Friend · Mentor', stZh: '生死信赖', stEn: 'Trusted Mentor', hostile: false },
+    { id: 'suwanqing', relZh: '仓城酒楼掌柜 · 情报盟友', relEn: 'Cangcheng Innkeeper · Trade Ally', stZh: '暗线盟友', stEn: 'Close Ally', hostile: false },
+    { id: 'axiupo', relZh: '非遗老绣娘 · 遗物保管人', relEn: 'Indigo Master · Keepsake Guardian', stZh: '乡邻温情', stEn: 'Warm Guardian', hostile: false },
+    { id: 'chenlao', relZh: '1958 考古老领队 · 护宝泰斗', relEn: '1958 Lead Archaeologist · Mentor', stZh: '护脉同道', stEn: 'Heritage Ally', hostile: false },
+    {
+      id: 'guqingyuan',
+      relZh: betrayed ? '走私幕后黑手 · 十二年断缆真凶' : '广富林古玩考据学者（行踪可疑）',
+      relEn: betrayed ? 'Smuggling Mastermind · True Culprit' : 'Antiquities Scholar (Suspicious)',
+      stZh: betrayed ? '彻底反目' : '身份成谜',
+      stEn: betrayed ? 'Hostile Rival' : 'Mysterious',
+      hostile: betrayed,
+    },
+  ];
+  const bBox = $('journalBonds');
+  bBox.innerHTML = '';
+  for (const b of bonds) {
+    const ch = CHARACTERS[b.id];
+    const chEn = CHARACTERS_EN[b.id];
+    const card = document.createElement('div');
+    card.className = 'bond-card';
+    card.innerHTML = `
+      <img src="${ch.avatar}" alt="${ch.name}" />
+      <div>
+        <strong>${isEn && chEn ? chEn.name : ch.name}</strong>
+        <span class="bond-rel">${isEn ? b.relEn : b.relZh}</span>
+        <span class="bond-status ${b.hostile ? 'hostile' : ''}">${isEn ? b.stEn : b.stZh}</span>
+      </div>
+    `;
+    bBox.appendChild(card);
+  }
+  $('journalOverlay').classList.remove('hidden');
+}
+
+function openMuseum() {
+  engine.running = false;
+  const isEn = getLang() === 'en';
+  const mk = document.querySelector('#museumOverlay .kicker');
+  const mh = document.querySelector('#museumOverlay h2');
+  const mb = $('btnCloseMuseum');
+  if (mk) mk.textContent = isEn ? '✦ GUANGFULIN UNDERWATER MUSEUM · ARCHIVE ✦' : '✦ 广富林水下博物馆 · 馆藏名录 ✦';
+  if (mh) mh.textContent = isEn ? 'Six Heritage Relics of Songjiang' : '松江六大传世名物';
+  if (mb) mb.textContent = isEn ? 'Resume Dive' : '继续捕捞';
+  const grid = $('museumGrid');
+  grid.innerHTML = '';
+  for (const def of Object.values(RELICS)) {
+    const owned = engine.museum.has(def.id);
+    const rName = isEn ? (RELIC_NAMES_EN[def.id] || def.name) : def.name;
+    const rEra = isEn ? (RELIC_ERA_EN[def.id] || def.era) : def.era;
+    const card = document.createElement('div');
+    card.className = `mus-card ${owned ? '' : 'locked'}`;
+    card.innerHTML = `
+      <img src="${def.image}" alt="${rName}" />
+      <h4>${owned ? rName : '???'}</h4>
+      <p>${owned ? (isEn ? `${rEra} · Base ${def.value} Ag` : `${def.era} · 基础 ${def.value}两`) : (isEn ? 'Dive deep into Songjiang waters to discover' : '潜入松江深水打捞解锁')}</p>
+    `;
+    grid.appendChild(card);
+  }
+  $('museumOverlay').classList.remove('hidden');
+}
+
+function showFinale() {
+  const s = engine.score;
+  const ending = resolveTrueEnding({
+    score: s,
+    museumCount: engine.museum.size,
+    bossKills: engine.bossKills,
+    boatId: engine.boatId,
+    storyPath,
+    boatName: boatCustomName,
+  });
+  $('elFinBoatTag').textContent = `✦ ${ending.code} · 「${boatCustomName}」 ✦`;
+  $('elRank').textContent = ending.title;
+  $('elFinPoem').textContent = ending.poem;
+  $('elFinEpilogue').textContent = ending.epilogue;
+  $('elFinScore').textContent = `${s} 两`;
+  $('elFinMuseum').textContent = `${engine.museum.size} / 6`;
+  $('elFinCombo').textContent = `×${engine.maxCombo} · ${firstDiscoveries.size}项`;
+
+  // 颁发松江传奇成就勋章
+  const badges = [];
+  if (engine.boatId === 'blue_sail') badges.push('◈ 蓝印楼船船主');
+  if (engine.museum.size >= 4) badges.push('◈ 广富林镇馆宗师');
+  if (engine.bossKills >= 1) badges.push(`◈ 巨鲈王屠龙手 ×${engine.bossKills}`);
+  if (marketTrades >= 2) badges.push('◈ 仓城行市商圣');
+  if (firstDiscoveries.size >= 2) badges.push(`◈ 奇珍首次发现 ×${firstDiscoveries.size}`);
+  if (engine.maxCombo >= 5) badges.push('◈ 黄金狂潮大师');
+  if (badges.length === 0) badges.push('◈ 云间夜航初探');
+  $('finaleBadges').innerHTML = badges.map((b) => `<span class="ach-badge">${b}</span>`).join('');
+
+  $('finaleOverlay').classList.remove('hidden');
+  audio.playSynergy();
+}
+
+function exportPoster() {
+  const c = document.createElement('canvas');
+  c.width = 1200;
+  c.height = 675;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(canvas, 0, 0, 1200, 675);
+  const g = ctx.createLinearGradient(0, 320, 0, 675);
+  g.addColorStop(0, 'rgba(5, 14, 20, 0.12)');
+  g.addColorStop(1, 'rgba(5, 14, 20, 0.96)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1200, 675);
+  ctx.strokeStyle = '#e0b868';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(24, 24, 1152, 627);
+
+  ctx.fillStyle = '#c84438';
+  ctx.fillRect(56, 446, 108, 34);
+  ctx.fillStyle = '#fff6e6';
+  ctx.font = 'bold 19px "Songti SC", serif';
+  ctx.fillText('云间古渡', 70, 470);
+
+  ctx.fillStyle = '#ffebc2';
+  ctx.font = 'bold 44px "Songti SC", "PingFang SC", serif';
+  ctx.fillText(`广富林·沉光捕捞｜${boatCustomName} · ${$('elRank').textContent}`, 56, 532);
+
+  ctx.fillStyle = '#ffe09e';
+  ctx.font = '22px "Songti SC", serif';
+  ctx.fillText($('elFinPoem').textContent, 56, 574);
+
+  ctx.fillStyle = '#cbe0de';
+  ctx.font = '21px "PingFang SC", sans-serif';
+  ctx.fillText(
+    `四夜总计 ${engine.score} 两纹银  ·  广富林馆藏 ${engine.museum.size}/6  ·  最高连击 ×${engine.maxCombo}  ·  首次发现 ${firstDiscoveries.size} 项`,
+    56,
+    618
+  );
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = `广富林沉光捕捞-${boatCustomName}-松江传奇海报.png`;
+  a.click();
+}
+
+function startGame() {
+  audio.unlock();
+  audio.startBGM();
+  const rawName = ($('inputBoatName')?.value || '').trim();
+  boatCustomName = rawName || '云间破浪号';
+  $('titleOverlay').classList.add('hidden');
+  $('finaleOverlay').classList.add('hidden');
+  $('draftOverlay').classList.add('hidden');
+  $('hudTop').classList.remove('hidden');
+  $('hudBottom').classList.remove('hidden');
+  for (const g of TRADE_GOODS) g.qty = 0;
+  marketTrades = 0;
+  storyPath = 'neutral';
+  firstDiscoveries.clear();
+  engine.startRun(0);
+  renderWaterNav();
+  renderBuildBadges();
+  playActCutscene(1);
+}
+
+$('btnStart').addEventListener('click', startGame);
+$('btnReplay').addEventListener('click', startGame);
+$('btnPoster').addEventListener('click', exportPoster);
+$('btnJournal').addEventListener('click', openJournal);
+$('btnCloseJournal').addEventListener('click', () => {
+  $('journalOverlay').classList.add('hidden');
+  if (engine.timeLeft > 0) engine.running = true;
+});
+$('btnMuseum').addEventListener('click', openMuseum);
+$('btnCloseMuseum').addEventListener('click', () => {
+  $('museumOverlay').classList.add('hidden');
+  if (engine.timeLeft > 0) engine.running = true;
+});
+$('btnDockEarly').addEventListener('click', () => {
+  if (!engine.running) return;
+  audio.playWoodClick(1.0);
+  engine.running = false;
+  engine.timeLeft = 0;
+  handleNightEnd();
+});
+$('btnGuide').addEventListener('click', () => {
+  engine.running = false;
+  $('guideOverlay').classList.remove('hidden');
+});
+$('btnCloseGuide').addEventListener('click', () => {
+  $('guideOverlay').classList.add('hidden');
+  if (engine.timeLeft > 0) engine.running = true;
+});
+$('btnWeapon').addEventListener('click', () => engine.toggleWeapon());
+$('btnSkill').addEventListener('click', () => engine.triggerSonarSkill());
+$('btnMute').addEventListener('click', () => {
+  audio.unlock();
+  audio.toggleMute();
+  updateMusicBtn();
+});
+const toggleLang = () => {
+  audio.unlock();
+  audio.playHoverTick();
+  setLang(getLang() === 'zh' ? 'en' : 'zh');
+  applyLanguage();
+};
+$('btnLang')?.addEventListener('click', toggleLang);
+$('btnTitleLang')?.addEventListener('click', toggleLang);
+document.querySelectorAll('.pier-hotspot, .tool-btn, .btn-cta').forEach((el) => {
+  el.addEventListener('mouseenter', () => audio.playHoverTick());
+});
+applyLanguage();
+
+// 键鼠顶级动作操控：WASD 自由潜游 / 左键 360° 鱼叉(长按蓄力) / 空格或右键 无敌冲刺闪避 / Q 撒网 / E 凝神慢镜
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  engine.keys[k] = true;
+  if (e.code === 'Space' && engine.running && !e.repeat) {
+    e.preventDefault();
+    engine.triggerDash();
+  } else if (k === 'e' && engine.running) {
+    engine.triggerSonarSkill();
+  } else if (k === 'q' && engine.running) {
+    engine.toggleWeapon();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  engine.keys[e.key.toLowerCase()] = false;
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  engine.onPointerMove(mx, my);
+  if (e.pointerType === 'touch' && engine.touchSteer.active) {
+    engine.touchSteer.x = mx;
+    engine.touchSteer.y = my;
+  }
+});
+canvas.addEventListener('pointerleave', () => {
+  engine.hoveredTarget = null;
+  engine.canvas.style.cursor = 'default';
+});
+// 开场主画面也响应鼠标微距 3D 视差探视
+window.addEventListener('pointermove', (e) => {
+  if (!engine.running) {
+    const rect = canvas.getBoundingClientRect();
+    engine.mouse.x = e.clientX - rect.left;
+    engine.mouse.y = e.clientY - rect.top;
+  }
+});
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  engine.triggerDash();
+});
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button === 2) {
+    engine.triggerDash();
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  engine.mouse.x = e.clientX - rect.left;
+  engine.mouse.y = e.clientY - rect.top;
+  if (e.pointerType === 'touch') {
+    engine.touchSteer.active = true;
+    engine.touchSteer.x = engine.mouse.x;
+    engine.touchSteer.y = engine.mouse.y;
+  }
+  engine.beginPress();
+});
+window.addEventListener('pointerup', (e) => {
+  engine.touchSteer.active = false;
+  if (e.button !== 2) engine.releasePress();
+});
+
+function handleResize() {
+  engine.resize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', handleResize);
+handleResize();
+// 开场背后直接跑着生机勃勃的广富林水下世界！
+engine.waterIdx = 2;
+engine._populateWaters();
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  engine.update(dt);
+  engine.render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.__SONGJIANG_ACTION__ = { engine, startGame };

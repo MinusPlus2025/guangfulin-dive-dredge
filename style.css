@@ -1,0 +1,1379 @@
+:root {
+  --bg: #051018;
+  --brass: #e0b868;
+  --brass-dim: rgba(224, 184, 104, 0.34);
+  --jade: #62f2d8;
+  --crimson: #c84438;
+  --ink: #f6f0e4;
+  --muted: #b6c4c6;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+html, body, #app {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+#gameCanvas {
+  position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair;
+}
+
+.hidden { display: none !important; }
+
+/* 极简顶部栏 */
+#hudTop {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 16px;
+  background: linear-gradient(180deg, rgba(5, 14, 20, 0.9), rgba(5, 14, 20, 0.35));
+  border-bottom: 1px solid var(--brass-dim);
+  backdrop-filter: blur(8px);
+}
+.hud-left, .hud-right { display: flex; align-items: center; gap: 10px; }
+.seal {
+  background: var(--crimson); color: #fff6e6; font-weight: 800; font-size: 13px;
+  padding: 4px 7px; border-radius: 5px;
+}
+.hud-title { font-size: 15px; font-weight: 800; color: #ffebc2; letter-spacing: 1px; }
+.hud-sub { font-size: 11px; color: var(--muted); }
+
+.timer-pill {
+  background: rgba(12, 26, 34, 0.85); border: 1px solid var(--brass);
+  padding: 4px 11px; border-radius: 999px; font-size: 12px; display: flex; gap: 5px; align-items: baseline;
+}
+.timer-pill strong { font-size: 16px; color: #72fff0; }
+.timer-pill.urgent { border-color: #ff6b4a; background: rgba(120, 24, 18, 0.72); animation: pulse 0.7s infinite; }
+.timer-pill.urgent strong { color: #ffd478; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+
+.water-nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.water-tab {
+  background: rgba(10, 22, 30, 0.74); border: 1px solid rgba(224, 184, 104, 0.25);
+  color: #d6e2e0; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: 0.16s;
+}
+.water-tab:hover { border-color: var(--brass); color: #fff; }
+.water-tab.active {
+  background: linear-gradient(135deg, rgba(224, 184, 104, 0.34), rgba(98, 242, 216, 0.2));
+  border-color: var(--brass); color: #ffebc2;
+}
+
+.combo-pill {
+  background: linear-gradient(135deg, #ff9933, #e04a2b); color: #fff;
+  padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  box-shadow: 0 0 18px rgba(255, 138, 48, 0.6);
+}
+.score-pill {
+  background: rgba(12, 22, 28, 0.85); border: 1px solid var(--brass-dim);
+  padding: 4px 11px; border-radius: 8px; font-size: 12px; display: flex; gap: 5px; align-items: baseline;
+}
+.score-pill strong { color: #ffd978; font-size: 16px; }
+.tool-btn {
+  background: rgba(12, 24, 32, 0.84); border: 1px solid var(--brass-dim);
+  color: var(--ink); padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.tool-btn:hover { border-color: var(--brass); }
+
+/* 顶部黄金狂潮实时充能进度条 */
+.fever-bar-track {
+  position: absolute; left: 0; right: 0; bottom: -2px; height: 3px;
+  background: rgba(255, 255, 255, 0.08); overflow: hidden;
+}
+.fever-bar-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #5ef2d6, #ffd978, #ff6d3a);
+  box-shadow: 0 0 12px rgba(255, 214, 108, 0.8);
+  transition: width 0.22s ease;
+}
+
+/* 非阻塞式博物馆级文物入藏陈列浮卡 */
+.relic-toast {
+  position: fixed; top: 64px; right: 16px; z-index: 25;
+  display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(135deg, rgba(22, 16, 12, 0.94), rgba(10, 24, 30, 0.94));
+  border: 1.5px solid var(--brass); border-radius: 12px; padding: 9px 14px 9px 9px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 20px rgba(224, 184, 104, 0.28);
+  pointer-events: none;
+}
+.relic-toast img {
+  width: 52px; height: 52px; border-radius: 8px; object-fit: cover;
+  border: 1px solid var(--brass);
+}
+.rt-kicker { font-size: 10px; color: var(--jade); font-weight: 800; letter-spacing: 1px; }
+.rt-name { font-size: 15px; font-weight: 800; color: #ffebc2; margin: 1px 0; }
+.rt-era { font-size: 11px; color: var(--muted); }
+
+/* 左上角实时松江雅宴悬赏条 */
+.bounty-bar {
+  position: fixed; top: 64px; left: 16px; z-index: 20;
+  display: flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, rgba(22, 16, 12, 0.88), rgba(12, 26, 34, 0.86));
+  border: 1px solid var(--brass); border-radius: 999px; padding: 6px 14px;
+  font-size: 12px; color: #f6efe0; pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.bounty-bar strong { color: #72fff0; font-size: 13px; }
+.bounty-rew { color: #ffd978; font-weight: 800; }
+
+.weapon-btn {
+  background: linear-gradient(135deg, rgba(64, 46, 22, 0.94), rgba(26, 20, 14, 0.96));
+  border: 1.5px solid var(--brass); color: #ffebc2; padding: 7px 14px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 800; cursor: pointer; transition: 0.16s;
+  box-shadow: 0 0 16px rgba(224, 184, 104, 0.35);
+}
+.weapon-btn.net-mode {
+  background: linear-gradient(135deg, rgba(16, 72, 76, 0.94), rgba(10, 32, 42, 0.96));
+  border-color: #72fff0; color: #eafffa; box-shadow: 0 0 18px rgba(114, 255, 240, 0.42);
+}
+.weapon-btn:hover { transform: scale(1.04); }
+
+/* 仓城夜宴烹鲜展宝区 */
+.feast-section {
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--brass-dim);
+  border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; text-align: left;
+}
+.feast-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 12.5px; font-weight: 800; color: #ffe5a3; margin-bottom: 10px;
+}
+.bag-summary { font-size: 11.5px; color: #72fff0; font-weight: 700; }
+.feast-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.feast-card {
+  background: rgba(14, 22, 28, 0.9); border: 1px solid rgba(224, 184, 104, 0.28);
+  border-radius: 10px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+}
+.feast-card h4 { font-size: 13px; color: #ffebc2; }
+.feast-card p { font-size: 11px; color: #b8c8ca; line-height: 1.4; }
+.feast-btn {
+  background: rgba(224, 184, 104, 0.22); border: 1px solid var(--brass); color: #ffe7ad;
+  padding: 5px 8px; border-radius: 7px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+}
+.feast-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+.draft-divider {
+  font-size: 12.5px; font-weight: 800; color: #72fff0; letter-spacing: 1px; margin-bottom: 10px;
+}
+
+/* 剧情对白悬浮条 */
+.story-bar {
+  position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 26;
+  width: min(720px, calc(100% - 28px));
+  display: flex; align-items: center; gap: 14px; cursor: pointer;
+  background: linear-gradient(135deg, rgba(18, 14, 11, 0.94), rgba(10, 22, 30, 0.94));
+  border: 1.5px solid var(--brass); border-radius: 14px; padding: 12px 18px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+}
+.st-avatar {
+  width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+  background: rgba(224, 184, 104, 0.16); border: 1px solid var(--brass);
+}
+.st-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 3px; }
+.st-head strong { color: #ffd978; font-size: 14px; }
+.st-head span { color: var(--jade); font-size: 11.5px; font-weight: 700; }
+.st-body p { font-size: 13px; color: #ede7d8; line-height: 1.5; }
+
+/* 码头随机意外奇遇二选一 */
+.dilemma-box {
+  background: linear-gradient(135deg, rgba(58, 32, 22, 0.42), rgba(16, 32, 42, 0.6));
+  border: 1px solid #ffae52; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; text-align: left;
+}
+.dl-title { font-size: 13.5px; font-weight: 800; color: #ffd978; margin-bottom: 4px; }
+.dl-desc { font-size: 12px; color: #dce4e2; line-height: 1.5; margin-bottom: 9px; }
+.dl-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dl-result { font-size: 12.5px; font-weight: 700; color: #72fff0; margin-top: 6px; }
+
+.guide-btn { border-color: #72fff0; color: #b8fff5; }
+.tut-coach {
+  position: fixed; top: 102px; left: 16px; z-index: 20;
+  display: flex; align-items: center; gap: 8px; max-width: 440px;
+  background: rgba(12, 34, 42, 0.92); border: 1px solid #72fff0;
+  border-radius: 10px; padding: 6px 12px; font-size: 12px; color: #eafffa;
+  pointer-events: none; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.tut-badge {
+  background: #5ef2d6; color: #062024; font-weight: 800; font-size: 10.5px;
+  padding: 2px 6px; border-radius: 5px; flex-shrink: 0;
+}
+.guide-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; text-align: left; }
+.guide-item {
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--brass-dim);
+  border-radius: 11px; padding: 12px 14px;
+}
+.guide-item h4 { font-size: 14px; color: #ffd978; margin-bottom: 5px; }
+.guide-item p { font-size: 12.5px; color: #d0dcde; line-height: 1.55; }
+.guide-item strong { color: #72fff0; }
+.market-price-up { color: #ff8a5c; font-weight: 800; }
+.market-price-down { color: #72fff0; font-weight: 800; }
+.trade-row { display: flex; gap: 6px; margin-top: 4px; }
+.trade-row .feast-btn { flex: 1; }
+.finale-badges { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.ach-badge {
+  background: rgba(224, 184, 104, 0.18); border: 1px solid var(--brass);
+  color: #ffebc2; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+}
+
+/* 仓城夜泊三页签奢华漆金控制台 */
+.dock-header {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  text-align: left; border-bottom: 1px solid var(--brass-dim); padding-bottom: 12px; margin-bottom: 14px;
+}
+.dock-header .draft-sub { margin-bottom: 0; font-size: 15px; }
+.dock-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px;
+}
+.dock-tab {
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--brass-dim);
+  color: #c5d2d4; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 800;
+  cursor: pointer; transition: 0.18s; letter-spacing: 1px;
+}
+.dock-tab:hover { border-color: var(--brass); color: #fff; }
+.dock-tab.active {
+  background: linear-gradient(135deg, rgba(224, 184, 104, 0.28), rgba(98, 242, 216, 0.14));
+  border-color: var(--brass); color: #ffebc2; box-shadow: 0 0 18px rgba(224, 184, 104, 0.22);
+}
+.dock-tab.accent:not(.active) { border-color: rgba(114, 255, 240, 0.45); color: #9cf8ec; }
+.pane-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  margin-top: 14px; flex-wrap: wrap;
+}
+.boat-name-row {
+  display: inline-flex; align-items: center; gap: 10px; margin-bottom: 18px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--brass-dim);
+  padding: 6px 14px; border-radius: 999px;
+}
+.boat-name-row label { font-size: 12px; color: #ffd978; font-weight: 800; letter-spacing: 1px; }
+.boat-name-row input {
+  background: transparent; border: none; outline: none; color: #fff6e6;
+  font-size: 14px; font-weight: 700; width: 148px; text-align: center;
+  border-bottom: 1px solid rgba(224, 184, 104, 0.55); padding-bottom: 2px;
+}
+.first-disc-tag {
+  display: inline-block; font-size: 10px; font-weight: 800; color: #16110a;
+  background: linear-gradient(135deg, #ffe58f, #e0b054);
+  padding: 1px 6px; border-radius: 4px; margin-left: 4px; vertical-align: middle;
+}
+.fin-poem {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  font-size: 16px; color: #ffe3a8; letter-spacing: 2px; margin: 8px 0 10px;
+}
+.fin-epilogue {
+  font-size: 13px; color: #d3dfdd; line-height: 1.7; max-width: 620px; margin: 0 auto 18px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--brass-dim);
+  border-radius: 10px; padding: 11px 14px; text-align: left;
+}
+
+/* 开场四大角色立绘预览带 */
+.cast-strip {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 auto 16px; max-width: 580px;
+}
+.cast-mini {
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--brass-dim);
+  border-radius: 10px; padding: 6px; text-align: center;
+}
+.cast-mini img {
+  width: 56px; height: 56px; border-radius: 50%; object-fit: cover;
+  border: 1.5px solid var(--brass); display: block; margin: 0 auto 5px;
+}
+.cast-mini span { font-size: 11px; color: #ffebc2; font-weight: 700; }
+
+/* 电影级视觉小说剧情演出层 */
+.vn-overlay { align-items: flex-end; padding-bottom: 36px; background: rgba(3, 8, 14, 0.62); }
+.vn-stage { width: min(880px, 100%); }
+.vn-top-row {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+}
+.vn-act {
+  font-family: "Songti SC", "STSong", serif; font-size: 16px; font-weight: 800;
+  color: #ffe39e; letter-spacing: 2px; margin-right: 12px;
+}
+.vn-loc { font-size: 12px; color: var(--jade); font-weight: 700; }
+.vn-dialog-box {
+  display: flex; gap: 18px; align-items: stretch;
+  background: linear-gradient(155deg, rgba(16, 13, 11, 0.96), rgba(8, 18, 26, 0.96));
+  border: 1.5px solid var(--brass); border-radius: 16px; padding: 18px 22px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85);
+}
+.vn-portrait-wrap {
+  width: 132px; height: 132px; flex-shrink: 0; border-radius: 12px; overflow: hidden;
+  border: 2px solid var(--brass); box-shadow: 0 0 22px rgba(224, 184, 104, 0.3);
+}
+.vn-portrait-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vn-content { flex: 1; display: flex; flex-direction: column; justify-content: space-between; text-align: left; }
+.vn-speaker-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.vn-speaker-row strong {
+  font-family: "Songti SC", "STSong", serif; font-size: 20px; color: #ffebc2; letter-spacing: 2px;
+}
+.vn-speaker-row span { font-size: 12px; color: var(--jade); font-weight: 700; }
+.vn-text { font-size: 14.5px; color: #f2ece0; line-height: 1.72; margin-bottom: 12px; }
+.vn-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.vn-choice-btn {
+  text-align: left; background: rgba(224, 184, 104, 0.14); border: 1px solid var(--brass);
+  color: #ffebc2; padding: 9px 14px; border-radius: 9px; font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: 0.16s;
+}
+.vn-choice-btn:hover { background: rgba(98, 242, 216, 0.22); border-color: #72fff0; color: #fff; }
+.vn-next-row { display: flex; justify-content: flex-end; }
+.vn-next-btn { padding: 8px 24px; font-size: 14px; }
+
+/* 局内实时角色实景剧情气泡（非阻塞，右下角偏上悬浮） */
+.live-callout {
+  position: fixed; right: 16px; bottom: 52px; z-index: 22;
+  width: min(390px, calc(100% - 32px));
+  display: flex; align-items: center; gap: 11px; pointer-events: none;
+  background: linear-gradient(145deg, rgba(16, 13, 11, 0.92), rgba(10, 22, 30, 0.92));
+  border: 1.5px solid var(--brass); border-radius: 13px; padding: 9px 13px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+}
+.live-callout img {
+  width: 54px; height: 54px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  border: 1.5px solid var(--brass);
+}
+.lc-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; flex-wrap: wrap; }
+.lc-head strong { font-family: "Songti SC", "STSong", serif; font-size: 14px; color: #ffebc2; }
+.lc-head span { font-size: 10.5px; color: var(--jade); font-weight: 700; }
+.lc-body p { font-size: 12px; color: #ece6d8; line-height: 1.48; }
+
+/* 底部流派徽章与极简操作条 */
+#hudBottom {
+  position: fixed; left: 16px; right: 16px; bottom: 12px; z-index: 15;
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  pointer-events: none;
+}
+.bottom-left-cluster { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+.skill-btn {
+  background: linear-gradient(135deg, rgba(24, 96, 92, 0.92), rgba(14, 48, 56, 0.95));
+  border: 1.5px solid #72fff0; color: #eafffa; padding: 7px 14px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 0 18px rgba(114, 255, 240, 0.45); transition: 0.16s;
+}
+.skill-btn:hover { transform: scale(1.04); }
+.skill-btn.cd {
+  opacity: 0.58; border-color: rgba(255, 255, 255, 0.25); box-shadow: none; cursor: not-allowed;
+}
+.build-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge-chip {
+  background: rgba(12, 24, 30, 0.86); border: 1px solid var(--brass);
+  color: #ffebc2; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+}
+.ctrl-hint {
+  background: rgba(8, 16, 22, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 5px 12px; border-radius: 999px; font-size: 11.5px; color: #c7d6d8;
+}
+.ctrl-hint strong { color: #ffe08a; }
+
+/* 弹窗与开场 */
+.overlay {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+  background: radial-gradient(circle at center, rgba(6, 16, 24, 0.56), rgba(3, 8, 14, 0.88));
+  backdrop-filter: blur(6px);
+}
+.card {
+  width: min(760px, 100%); max-height: 92vh; overflow-y: auto;
+  background: linear-gradient(160deg, rgba(16, 13, 11, 0.96), rgba(8, 18, 25, 0.96));
+  border: 1.5px solid var(--brass); border-radius: 18px; padding: 24px 28px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 226, 160, 0.16);
+  scrollbar-width: thin; scrollbar-color: rgba(224, 184, 104, 0.4) transparent;
+}
+.dock-console { width: min(900px, 100%); padding: 22px 26px; }
+.title-card, .draft-card, .finale-card { text-align: center; }
+.kicker { font-size: 12px; letter-spacing: 2px; color: var(--jade); font-weight: 800; margin-bottom: 6px; }
+h1, h2, .serif-title {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+}
+h1 { font-size: clamp(32px, 5vw, 46px); letter-spacing: 5px; color: #ffebc2; margin-bottom: 12px; }
+h2 { font-size: 25px; letter-spacing: 2px; color: #ffebc2; margin-bottom: 6px; }
+.lead { font-size: 14px; line-height: 1.75; color: #d3e0de; margin-bottom: 20px; }
+
+.pillars {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 24px; text-align: left;
+}
+.pillars > div {
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--brass-dim);
+  border-radius: 10px; padding: 11px 12px;
+}
+.pillars strong { display: block; color: #ffd978; font-size: 13px; margin-bottom: 4px; }
+.pillars span { font-size: 12px; color: #b9c8ca; line-height: 1.45; }
+
+.btn-cta {
+  background: linear-gradient(135deg, #e8be6c, #b88230); border: none; color: #16110a;
+  padding: 13px 34px; border-radius: 999px; font-size: 16px; font-weight: 800; letter-spacing: 2px;
+  cursor: pointer; box-shadow: 0 8px 28px rgba(224, 184, 104, 0.45); transition: 0.18s;
+}
+.btn-cta:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.08); border: 1px solid var(--brass-dim);
+  color: var(--ink); padding: 12px 22px; border-radius: 999px; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
+/* 肉鸽三选一卡片 */
+.draft-sub { font-size: 14px; color: #ffd978; margin-bottom: 18px; font-weight: 700; }
+.draft-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: left; }
+.rogue-card {
+  background: linear-gradient(180deg, rgba(24, 34, 42, 0.92), rgba(14, 18, 22, 0.95));
+  border: 1.5px solid var(--brass-dim); border-radius: 14px; padding: 18px 16px;
+  cursor: pointer; transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+}
+.rogue-card:hover {
+  transform: translateY(-5px); border-color: #72fff0;
+  box-shadow: 0 12px 32px rgba(98, 242, 216, 0.25);
+}
+.rc-top { display: flex; justify-content: space-between; align-items: center; }
+.rc-icon { font-size: 32px; }
+.rc-tag {
+  font-size: 11px; font-weight: 800; color: #72fff0;
+  background: rgba(98, 242, 216, 0.15); border: 1px solid rgba(98, 242, 216, 0.4);
+  padding: 2px 8px; border-radius: 999px;
+}
+.rogue-card h3 { font-size: 17px; color: #ffebc2; }
+.rogue-card p { font-size: 12.5px; color: #c7d4d6; line-height: 1.55; }
+.rc-pick {
+  text-align: center; padding: 7px; border-radius: 8px; font-size: 12px; font-weight: 800;
+  background: rgba(224, 184, 104, 0.22); color: #ffe7ad; border: 1px solid var(--brass);
+}
+
+/* 图鉴与终局 */
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.museum-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.mus-card {
+  background: rgba(10, 18, 24, 0.88); border: 1px solid var(--brass-dim);
+  border-radius: 12px; overflow: hidden; text-align: center; padding-bottom: 10px;
+}
+.mus-card.locked img { filter: brightness(0.16) saturate(0.2); }
+.mus-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+.mus-card h4 { font-size: 13px; color: #ffebc2; margin: 8px 6px 2px; }
+.mus-card p { font-size: 11px; color: var(--muted); }
+
+.finale-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0 22px; }
+.finale-stats > div {
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--brass-dim); border-radius: 12px; padding: 14px;
+}
+.finale-stats span { display: block; font-size: 12px; color: var(--muted); }
+.finale-stats strong { display: block; font-size: 22px; color: #ffd978; margin-top: 4px; }
+.finale-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+
+@media (max-width: 820px) {
+  #hudTop { flex-wrap: wrap; padding: 7px 10px; }
+  .water-nav { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; }
+  .pillars, .draft-grid, .feast-grid, .guide-grid, .museum-grid, .finale-stats { grid-template-columns: 1fr; }
+  .ctrl-hint { display: none; }
+}
+
+
+/* === v37 仓城夜泊 · 实景空间漫游交互（告别表格页签！） === */
+.dock-scene-overlay {
+  padding: 0;
+  background: rgba(5, 11, 16, 0.92);
+}
+
+.dock-scene-stage {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.dock-scene-bg {
+  position: absolute;
+  inset: 0;
+  background: url('assets/scene_cangcheng.jpg') center center / cover no-repeat;
+  filter: brightness(0.84) contrast(1.06) saturate(1.1);
+  transform: scale(1.03);
+}
+
+.dock-scene-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(8, 18, 26, 0.12) 0%, rgba(5, 11, 16, 0.72) 100%),
+    linear-gradient(180deg, rgba(6, 12, 18, 0.78) 0%, rgba(6, 12, 18, 0.12) 28%, rgba(6, 12, 18, 0.72) 100%);
+}
+
+.dock-top-ribbon {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 28px;
+  gap: 16px;
+}
+
+.dock-scene-title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  color: #fff2d2;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+}
+
+.dock-ribbon-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dock-silver-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(10, 20, 28, 0.84);
+  border: 1px solid rgba(255, 214, 124, 0.45);
+  color: #ffe299;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.dock-sail-quick {
+  padding: 9px 18px;
+  font-size: 13px;
+}
+
+.pier-hotspots {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+.pier-hotspot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #fff6e0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  padding: 0;
+}
+
+.pier-hotspot:hover {
+  transform: translateY(-8px) scale(1.06);
+}
+
+.hs-su    { left: 10%; bottom: 20%; }
+.hs-event { left: 36%; top: 26%; }
+.hs-shen  { right: 32%; bottom: 22%; }
+.hs-sail  { right: 8%; bottom: 18%; }
+
+.hs-pulse {
+  position: absolute;
+  top: -6px;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: 2px solid rgba(114, 255, 240, 0.55);
+  animation: hsPulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+
+.hs-pulse.amber { border-color: rgba(255, 178, 86, 0.78); }
+.hs-pulse.gold  { border-color: rgba(255, 220, 118, 0.9); }
+
+@keyframes hsPulse {
+  0%   { transform: scale(0.88); opacity: 0.9; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+
+.hs-avatar {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid rgba(255, 224, 148, 0.9);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 200, 102, 0.4);
+  position: relative;
+  z-index: 2;
+}
+
+.hs-lantern {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 34px;
+  background: radial-gradient(circle, rgba(255, 188, 82, 0.92), rgba(140, 42, 18, 0.92));
+  border: 3px solid #ffe094;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 28px rgba(255, 152, 64, 0.65);
+  position: relative;
+  z-index: 2;
+}
+
+.hs-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: rgba(8, 17, 24, 0.88);
+  border: 1px solid rgba(255, 214, 128, 0.42);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.hs-sign.gold {
+  background: linear-gradient(135deg, rgba(112, 74, 18, 0.92), rgba(26, 20, 12, 0.92));
+  border-color: rgba(255, 224, 134, 0.85);
+}
+
+.hs-sign strong {
+  font-size: 13px;
+  color: #fff3d6;
+  white-space: nowrap;
+}
+
+.hs-sign small {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #8eece0;
+  white-space: nowrap;
+}
+
+.dock-scene-hint {
+  position: relative;
+  z-index: 4;
+  text-align: center;
+  padding: 12px 20px 18px;
+  font-size: 13px;
+  color: rgba(246, 232, 200, 0.88);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* 实景浮窗（轻盈浮于场景下中部，不遮挡大仓桥夜空） */
+.dock-drawer {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(980px, 94vw);
+  background: rgba(9, 18, 26, 0.94);
+  border: 1px solid rgba(255, 214, 128, 0.55);
+  border-radius: 20px;
+  padding: 18px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px);
+}
+
+.dock-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 214, 128, 0.18);
+}
+
+.dock-drawer-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dd-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ffdf90;
+}
+
+.dock-drawer-who h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #ffebc2;
+}
+
+.dock-drawer-who p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #cbe2df;
+}
+
+.spatial-card-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.spatial-card-row.compact {
+  gap: 10px;
+}
+
+.shipyard-split {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mini-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffe299;
+  margin-bottom: 6px;
+}
+
+.dilemma-stage {
+  padding: 6px 4px;
+}
+
+.tarot-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tarot-card {
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.tarot-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  border-color: #ffe08a;
+  box-shadow: 0 14px 32px rgba(255, 200, 90, 0.26);
+}
+
+/* === v37 3 秒图标式操舟图谱（告别文字表格！） === */
+.visual-guide {
+  max-width: 760px;
+}
+
+.keycap-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.keycap-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: rgba(14, 28, 38, 0.85);
+  border: 1px solid rgba(255, 214, 128, 0.28);
+}
+
+.keycap-item kbd {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ffeaad, #d29c3a);
+  color: #161008;
+  font-weight: 900;
+  font-size: 14px;
+  box-shadow: 0 4px 0 #7b5314;
+}
+
+.keycap-item strong {
+  font-size: 14px;
+  color: #fff3d6;
+}
+
+.keycap-item span {
+  font-size: 12px;
+  color: #bdd6d3;
+  line-height: 1.45;
+}
+
+.target-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.leg-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 22, 30, 0.9);
+  border: 1px solid rgba(114, 255, 240, 0.28);
+  font-size: 12px;
+  color: #d8f2ee;
+}
+
+.leg-chip strong {
+  color: #ffe299;
+}
+
+@media (max-width: 760px) {
+  .hs-su    { left: 6%; bottom: 26%; }
+  .hs-event { left: 52%; top: 18%; }
+  .hs-shen  { left: 6%; bottom: 8%; right: auto; }
+  .hs-sail  { right: 6%; bottom: 8%; }
+  .spatial-card-row, .tarot-row, .keycap-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* === v42 《云间夜泊船歌》浮水唱词与松江烟火生活热点 === */
+.boat-song-btn {
+  background: linear-gradient(135deg, rgba(112, 74, 24, 0.88), rgba(24, 38, 46, 0.92));
+  border-color: rgba(255, 224, 134, 0.72);
+  color: #ffefc2;
+  font-weight: 700;
+}
+
+.boat-song-lyric {
+  position: relative;
+  z-index: 6;
+  align-self: center;
+  margin-top: 2px;
+  padding: 9px 26px;
+  border-radius: 999px;
+  background: rgba(6, 14, 20, 0.72);
+  border: 1px solid rgba(255, 220, 138, 0.48);
+  color: #fff2cc;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-size: 17px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 12px rgba(255, 196, 86, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+.boat-song-lyric.lyric-pop {
+  animation: lyricFloatIn 0.7s ease-out;
+}
+
+@keyframes lyricFloatIn {
+  0%   { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.hs-life { left: 16%; top: 24%; }
+.hs-lantern.warm {
+  background: radial-gradient(circle, rgba(255, 212, 118, 0.95), rgba(154, 72, 24, 0.92));
+}
+
+
+/* === v44 电影级无框开放世界开场主画面 === */
+.title-cinema-overlay {
+  background: radial-gradient(circle at 50% 42%, rgba(5, 16, 24, 0.24) 0%, rgba(3, 9, 14, 0.78) 100%);
+  backdrop-filter: none;
+}
+
+.title-cinema-content {
+  width: min(820px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 28px 24px;
+}
+
+.title-kicker {
+  letter-spacing: 0.22em;
+  font-size: 13px;
+  color: #ffe299;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+.cinema-logo {
+  margin: 10px 0 14px;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-size: clamp(34px, 5vw, 58px);
+  white-space: nowrap;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #fff9e6 0%, #ffd97d 60%, #c68d2e 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.85));
+}
+
+.cinema-tagline {
+  margin: 0 0 22px;
+  max-width: 650px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #ebf5f3;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92);
+}
+
+.cinema-cast {
+  margin-bottom: 24px;
+  padding: 12px 18px;
+  border-radius: 20px;
+  background: rgba(6, 15, 22, 0.66);
+  border: 1px solid rgba(255, 218, 134, 0.28);
+  backdrop-filter: blur(8px);
+  width: min(760px, 92vw);
+}
+
+.cinema-cast .cast-mini {
+  background: transparent;
+  border: none;
+  padding: 4px 6px;
+}
+
+.cinema-cast .cast-mini span {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.cinema-start-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cinema-boat-pill {
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(6, 15, 22, 0.78);
+  border: 1px solid rgba(255, 218, 134, 0.42);
+}
+
+.cinema-cta {
+  padding: 13px 34px;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(255, 198, 86, 0.38);
+}
+
+
+/* === v48 全球化双语切换按钮 === */
+.title-lang-btn {
+  position: absolute;
+  top: 22px;
+  right: 26px;
+  z-index: 12;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(8, 18, 26, 0.76);
+  border: 1px solid rgba(255, 220, 138, 0.45);
+  color: #ffefc2;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+.lang-btn {
+  min-width: 44px;
+  font-weight: 800;
+  color: #ffe594;
+}
+
+
+/* === v49 电影大片级 2.39:1 宽银幕黑边与丝滑入水转场 === */
+.cinema-bars {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
+}
+
+.cbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 54px;
+  background: linear-gradient(180deg, #02060a, rgba(2, 6, 10, 0.96));
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cbar-top {
+  top: 0;
+  transform: translateY(-100%);
+  border-bottom: 1px solid rgba(255, 218, 134, 0.16);
+}
+
+.cbar-bot {
+  bottom: 0;
+  transform: translateY(100%);
+  border-top: 1px solid rgba(255, 218, 134, 0.16);
+}
+
+.cinema-bars.active .cbar-top,
+.cinema-bars.active .cbar-bot {
+  transform: translateY(0);
+}
+
+.title-cinema-overlay {
+  transition: opacity 0.65s ease, transform 0.65s ease;
+}
+
+.title-cinema-overlay.fading-out {
+  opacity: 0;
+  transform: scale(1.04);
+}
+
+
+/* === v51 电影构图零重叠微调 === */
+.live-callout {
+  bottom: 74px !important;
+}
+
+
+/* === v55 大仓桥夜泊微光萤火/灯火星点 === */
+.pier-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  overflow: hidden;
+}
+
+.pier-embers span {
+  position: absolute;
+  bottom: 12%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3b8 0%, rgba(255, 192, 80, 0) 75%);
+  box-shadow: 0 0 12px rgba(255, 210, 110, 0.85);
+  animation: emberFloat 9s ease-in-out infinite;
+  opacity: 0;
+}
+
+.pier-embers span:nth-child(1)  { left: 12%; animation-delay: 0s;   animation-duration: 8s; }
+.pier-embers span:nth-child(2)  { left: 22%; animation-delay: 1.4s; animation-duration: 10s; }
+.pier-embers span:nth-child(3)  { left: 31%; animation-delay: 2.8s; animation-duration: 9s; }
+.pier-embers span:nth-child(4)  { left: 43%; animation-delay: 0.7s; animation-duration: 11s; }
+.pier-embers span:nth-child(5)  { left: 52%; animation-delay: 3.5s; animation-duration: 8.5s; }
+.pier-embers span:nth-child(6)  { left: 61%; animation-delay: 1.9s; animation-duration: 10.5s; }
+.pier-embers span:nth-child(7)  { left: 72%; animation-delay: 4.1s; animation-duration: 9.2s; }
+.pier-embers span:nth-child(8)  { left: 81%; animation-delay: 0.4s; animation-duration: 8.8s; }
+.pier-embers span:nth-child(9)  { left: 89%; animation-delay: 2.3s; animation-duration: 11.2s; }
+.pier-embers span:nth-child(10) { left: 48%; animation-delay: 5.0s; animation-duration: 9.6s; }
+
+@keyframes emberFloat {
+  0%   { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  20%  { opacity: 0.85; }
+  75%  { opacity: 0.55; }
+  100% { transform: translate(26px, -320px) scale(1.2); opacity: 0; }
+}
+
+
+/* === v58 国际顶级设计美学重构：告别 SaaS 顶栏与胶囊按钮，全面升级为电影级无边框东方建筑感 HUD === */
+#hudTop {
+  background: linear-gradient(180deg, rgba(4, 10, 16, 0.84) 0%, rgba(4, 10, 16, 0.42) 68%, rgba(4, 10, 16, 0) 100%) !important;
+  border-bottom: none !important;
+  backdrop-filter: none !important;
+  padding: 12px 22px 18px !important;
+  box-shadow: none !important;
+}
+
+.brand-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: #e8c67c;
+  border: 1px solid rgba(232, 198, 124, 0.35);
+  border-radius: 6px;
+  background: rgba(8, 18, 26, 0.48);
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif !important;
+  letter-spacing: 0.08em !important;
+  font-size: 15px !important;
+  color: #f6e7c6 !important;
+  white-space: nowrap;
+}
+
+.hud-sub {
+  font-size: 11px !important;
+  color: rgba(214, 232, 230, 0.72) !important;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.timer-pill {
+  background: transparent !important;
+  border: none !important;
+  border-left: 1px solid rgba(232, 198, 124, 0.25) !important;
+  border-radius: 0 !important;
+  padding: 2px 0 2px 14px !important;
+  margin-left: 6px;
+}
+
+.timer-pill strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 18px !important;
+  color: #f7e6bf !important;
+}
+
+/* 顶部四水域改为极简建筑下划线切换（彻底告别 4 个胶囊按钮！） */
+.water-nav {
+  background: transparent !important;
+  border: none !important;
+  gap: 16px !important;
+  padding: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+.water-tab {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  padding: 5px 2px !important;
+  font-family: "Songti SC", "STSong", Georgia, serif;
+  font-size: 13.5px !important;
+  letter-spacing: 0.06em;
+  color: rgba(220, 234, 232, 0.62) !important;
+  transition: color 0.2s ease, border-color 0.2s ease !important;
+}
+
+.water-tab:hover {
+  color: #fff3d4 !important;
+}
+
+.water-tab.active {
+  color: #ffe299 !important;
+  border-bottom-color: #e8c67c !important;
+  box-shadow: none !important;
+}
+
+/* 右侧极简东方细线控件（去臃肿圆胶囊，改为 4px 锐利建筑切角！） */
+.score-pill {
+  background: rgba(6, 15, 22, 0.45) !important;
+  border: 1px solid rgba(232, 198, 124, 0.28) !important;
+  border-radius: 4px !important;
+  padding: 4px 11px !important;
+}
+
+.tool-btn {
+  background: rgba(6, 15, 22, 0.42) !important;
+  border: 1px solid rgba(226, 206, 162, 0.22) !important;
+  border-radius: 4px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em;
+  color: rgba(242, 236, 220, 0.88) !important;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease !important;
+}
+
+.tool-btn:hover {
+  border-color: rgba(232, 198, 124, 0.72) !important;
+  background: rgba(232, 198, 124, 0.14) !important;
+  color: #fff5dc !important;
+}
+
+/* 左下角武器/慢镜改为《黑帝斯 / 艾尔登法环》式建筑黑漆技能槽（告别塑料椭圆胶囊！） */
+.weapon-btn,
+.skill-btn {
+  border-radius: 4px !important;
+  padding: 8px 16px !important;
+  font-size: 12.5px !important;
+  letter-spacing: 0.05em !important;
+  background: rgba(6, 14, 20, 0.72) !important;
+  border: 1px solid rgba(232, 198, 124, 0.45) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(8px);
+}
+
+.skill-btn.ready {
+  border-color: rgba(124, 240, 228, 0.55) !important;
+  color: #c8faf4 !important;
+}
+
+.ctrl-hint {
+  background: rgba(4, 11, 16, 0.52) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 4px !important;
+  font-size: 11.5px !important;
+  color: rgba(215, 232, 230, 0.76) !important;
+}
+
+.bounty-bar {
+  background: rgba(6, 14, 20, 0.58) !important;
+  border: 1px solid rgba(232, 198, 124, 0.28) !important;
+  border-left: 3px solid #e8c67c !important;
+  border-radius: 4px !important;
+}
+
+/* 开场主画面高端徽章 + 建筑锐角金框主按钮 */
+.title-emblem {
+  margin-bottom: 10px;
+  filter: drop-shadow(0 0 18px rgba(232, 198, 124, 0.42));
+}
+
+.cinema-boat-pill {
+  border-radius: 4px !important;
+  border: 1px solid rgba(232, 198, 124, 0.36) !important;
+  background: rgba(5, 13, 20, 0.68) !important;
+}
+
+.cinema-cta {
+  border-radius: 4px !important;
+  background: linear-gradient(135deg, #f2d58a 0%, #c89438 100%) !important;
+  color: #140e06 !important;
+  font-family: "Songti SC", "STSong", Georgia, serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.14em !important;
+  border: 1px solid rgba(255, 240, 196, 0.75) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(232, 198, 124, 0.28) !important;
+}
+
+.title-lang-btn {
+  border-radius: 4px !important;
+}
+
+
+/* === v61 浮雕鎏金青玉游戏主徽章（替换线条 SVG！） === */
+.brand-crest {
+  width: 40px !important;
+  height: 40px !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+.brand-crest-img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 10px rgba(255, 206, 108, 0.45));
+}
+
+.title-emblem-img {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 24px rgba(255, 200, 92, 0.42));
+}
+
+
+/* === v64 云间人物关系与主线任务手札弹窗 === */
+.journal-card {
+  max-width: 960px;
+}
+
+.journal-split {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.journal-col h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #ffe299;
+  letter-spacing: 0.06em;
+}
+
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.quest-item {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(8, 18, 26, 0.72);
+  border: 1px solid rgba(232, 198, 124, 0.22);
+  border-left: 3px solid rgba(232, 198, 124, 0.45);
+}
+
+.quest-item.done {
+  border-left-color: #72fff0;
+  opacity: 0.85;
+}
+
+.quest-item.active {
+  border-left-color: #ffe082;
+  background: rgba(24, 34, 42, 0.88);
+}
+
+.quest-item strong {
+  display: block;
+  font-size: 13px;
+  color: #fff3d6;
+}
+
+.quest-item p {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  color: #bfd6d3;
+  line-height: 1.45;
+}
+
+.bond-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bond-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: rgba(8, 18, 26, 0.72);
+  border: 1px solid rgba(232, 198, 124, 0.2);
+}
+
+.bond-card img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #e8c67c;
+  flex-shrink: 0;
+}
+
+.bond-card strong {
+  font-size: 13px;
+  color: #ffefc4;
+}
+
+.bond-rel {
+  display: block;
+  font-size: 11px;
+  color: #7ef2e6;
+  margin-top: 2px;
+}
+
+.bond-status {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(232, 198, 124, 0.16);
+  color: #ffe299;
+}
+
+.bond-status.hostile {
+  background: rgba(255, 86, 68, 0.22);
+  color: #ff8e7a;
+}
+
+@media (max-width: 780px) {
+  .journal-split, .bond-grid { grid-template-columns: 1fr; }
+  .journal-card { max-height: 86vh; overflow-y: auto; padding: 16px; }
+  #hudTop { padding: 6px 10px; gap: 6px; min-height: 54px; }
+  .brand-sub, .ctrl-hint { display: none !important; }
+  .water-nav { gap: 4px; }
+  .water-tab { padding: 4px 6px; font-size: 11px; }
+  .hud-right { gap: 4px; }
+  .hud-right .tool-btn, .hud-right .score-pill { padding: 4px 7px; font-size: 11px; }
+  .cinema-logo { font-size: 28px !important; letter-spacing: 2px !important; }
+  .cinema-cast { flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px; }
+}

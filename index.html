@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>广富林·沉光捕捞｜松江水下动作捕捞与肉鸽构筑</title>
+  <link rel="stylesheet" href="style.css?v=67" />
+</head>
+<body>
+  <div id="app">
+    <!-- 100% 全屏实时水下动作捕捞画布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 电影级 2.39:1 宽银幕上下黑边（剧情过场与巨鲈皇 Boss 登场瞬间平滑滑入！） -->
+    <div id="cinemaBars" class="cinema-bars" aria-hidden="true">
+      <div class="cbar cbar-top"></div>
+      <div class="cbar cbar-bot"></div>
+    </div>
+
+    <!-- 极简顶部黄铜状态栏 -->
+    <header id="hudTop" class="hidden">
+      <div class="hud-left">
+        <span class="brand-crest" aria-hidden="true">
+          <img src="assets/sprites/logo_emblem.png" alt="Logo" class="brand-crest-img" />
+        </span>
+        <div class="hud-meta">
+          <div class="hud-title brand-title">广富林 · 沉光捕捞</div>
+          <div class="hud-sub"><span id="elDay">第 1 / 4 夜</span> · <span id="elWaterLabel">仓城古渡</span> · <span id="elGoal">目标 0/1800</span></div>
+        </div>
+        <div id="elTimerPill" class="timer-pill"><span>剩余</span><strong id="elTimer">65s</strong></div>
+      </div>
+
+      <nav id="waterNav" class="water-nav" aria-label="松江四大实景水域"></nav>
+
+      <div class="hud-right">
+        <div id="elComboPill" class="combo-pill hidden">连击 <strong id="elCombo">×2</strong></div>
+        <div class="score-pill"><span>纹银</span><strong id="elScore">0</strong></div>
+        <button id="btnJournal" class="tool-btn" type="button">📜 志略</button>
+        <button id="btnMuseum" class="tool-btn" type="button">图鉴 <span id="elMuseum">0/6</span></button>
+        <button id="btnDockEarly" class="tool-btn" type="button" title="提前返航回仓城夜泊">⚓ 归航</button>
+        <button id="btnGuide" class="tool-btn guide-btn" type="button">? 玩法指引</button>
+        <button id="btnLang" class="tool-btn lang-btn" type="button" title="Switch Language">EN</button>
+        <button id="btnMute" class="tool-btn" type="button">琴音</button>
+      </div>
+      <!-- 实时黄金狂潮充能进度条 -->
+      <div class="fever-bar-track"><div id="elFeverFill" class="fever-bar-fill"></div></div>
+    </header>
+
+    <!-- 左上角：实时松江雅宴悬赏令 -->
+    <div id="bountyBar" class="bounty-bar hidden">
+      <span class="bounty-icon">📜</span>
+      <span id="elBountyText">雅宴急单：活捕 3 条四鳃鲈</span>
+      <strong id="elBountyProg">0/3</strong>
+      <span id="elBountyReward" class="bounty-rew">+480两</span>
+    </div>
+
+    <!-- 新手 3 步实时互动指引条（随玩家真实操作逐条解锁，学完自动消失） -->
+    <div id="tutCoach" class="tut-coach hidden">
+      <span class="tut-badge" id="elTutStep">指引 1/3</span>
+      <span id="elTutText">移动鼠标瞄准水下鱼群或发光文物，点击左键 / 空格抛钩！</span>
+    </div>
+
+    <!-- 电影级视觉小说剧情演出层（4大角色立绘 + 四幕跌宕反转 + 命运抉择，演出时自动暂停倒计时） -->
+    <section id="vnOverlay" class="overlay vn-overlay hidden">
+      <div class="vn-stage">
+        <div class="vn-top-row">
+          <div>
+            <span id="vnActTitle" class="vn-act">第一幕 · 仓城旧信（起）</span>
+            <span id="vnLoc" class="vn-loc">仓城古渡 · 大仓桥暮色</span>
+          </div>
+          <button id="btnSkipVN" class="tool-btn" type="button">跳过本幕 ⏭</button>
+        </div>
+        <div class="vn-dialog-box">
+          <div class="vn-portrait-wrap">
+            <img id="vnPortrait" src="" alt="" />
+          </div>
+          <div class="vn-content">
+            <div class="vn-speaker-row">
+              <strong id="vnSpeaker">沈伯</strong>
+              <span id="vnRole">仓城老船匠 · 祖父挚友</span>
+            </div>
+            <p id="vnText" class="vn-text"></p>
+            <div id="vnChoices" class="vn-choices hidden"></div>
+            <div id="vnNextRow" class="vn-next-row">
+              <button id="btnNextVN" class="btn-cta vn-next-btn" type="button">继续 ▸</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 局内实时角色实景剧情气泡（游玩中绝不打断操作，边捕捞边听角色讲述松江真实历史与实时反击！） -->
+    <div id="liveCallout" class="live-callout hidden">
+      <img id="lcAvatar" src="" alt="" />
+      <div class="lc-body">
+        <div class="lc-head"><strong id="lcName">沈伯</strong><span id="lcHistTag">明嘉靖 · 大仓桥</span></div>
+        <p id="lcText"></p>
+      </div>
+    </div>
+
+    <!-- 非阻塞式松江传世文物入藏陈列浮卡 -->
+    <div id="relicToast" class="relic-toast hidden">
+      <img id="rtImg" src="" alt="" />
+      <div>
+        <div class="rt-kicker">✦ 广富林水下文物入藏 ✦</div>
+        <div id="rtName" class="rt-name">良渚神徽玉琮</div>
+        <div id="rtEra" class="rt-era">良渚 · 四千年</div>
+      </div>
+    </div>
+
+    <!-- 左下角：双武器切换、主动子弹时间技能、肉鸽流派徽章与操作提示 -->
+    <div id="hudBottom" class="hidden">
+      <div class="bottom-left-cluster">
+        <button id="btnWeapon" class="weapon-btn" type="button">⚓ 青铜钩爪 (Q 切撒网)</button>
+        <button id="btnSkill" class="skill-btn ready" type="button">✦ 凝神慢镜 (E)</button>
+        <div id="buildBadges" class="build-badges"></div>
+      </div>
+      <div class="ctrl-hint"><strong>WASD</strong> 自由潜游 · <strong>左键</strong> 360° 鱼叉(长按蓄力) · <strong>空格/右键</strong> 冲刺闪避 · 游回船底卸货补氧！</div>
+    </div>
+
+    <!-- 电影级无框开放世界开场主画面（直接透出背后流动的广富林水下世界与松江实景！） -->
+    <section id="titleOverlay" class="overlay title-cinema-overlay">
+      <button id="btnTitleLang" class="tool-btn title-lang-btn" type="button">🌐 中 / EN</button>
+      <div class="title-cinema-content">
+        <div class="title-emblem" aria-hidden="true">
+          <img src="assets/sprites/logo_emblem.png" alt="Emblem" class="title-emblem-img" />
+        </div>
+        <div class="kicker title-kicker">✦ 上海之根 · 广富林水下沉城奇谈 ✦</div>
+        <h1 class="cinema-logo">广富林 · 沉光捕捞</h1>
+        <p class="cinema-tagline">
+          秋汛退潮，明代大仓桥与广富林四千年水下古渡重现微光。<br />
+          化身松江船匠林川，提灯深潜 48 米暗渊，在船歌与烟火间揭开十二年前祖父失踪与古玉走私旧案。
+        </p>
+        <div class="cast-strip cinema-cast">
+          <div class="cast-mini"><img src="assets/char_linchuan.jpg" alt="林川" /><span>林川 · 潜渊船匠</span></div>
+          <div class="cast-mini"><img src="assets/char_shenbo.jpg" alt="沈伯" /><span>沈伯 · 大仓老舵</span></div>
+          <div class="cast-mini"><img src="assets/char_suwanqing.jpg" alt="苏晚晴" /><span>苏晚晴 · 仓城掌柜</span></div>
+          <div class="cast-mini"><img src="assets/char_guqingyuan.jpg" alt="顾清远" /><span>顾清远 · 神秘学者</span></div>
+        </div>
+        <div class="cinema-start-bar">
+          <div class="boat-name-row cinema-boat-pill">
+            <label for="inputBoatName">船号</label>
+            <input id="inputBoatName" type="text" maxlength="10" value="云间破浪号" placeholder="赐名你的松江船号…" />
+          </div>
+          <button id="btnStart" class="btn-cta cinema-cta" type="button">✦ 提灯入水 · 立即出航</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 仓城夜泊 · 实景码头漫游交互（告别表格页签！直接在明代大仓桥实景中点击人物与灯笼摊位交互） -->
+    <section id="draftOverlay" class="overlay dock-scene-overlay hidden">
+      <div class="dock-scene-stage">
+        <div class="dock-scene-bg"></div>
+        <div class="dock-scene-vignette"></div>
+        <div class="pier-embers" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+
+        <!-- 顶部极简实景横幅 -->
+        <header class="dock-top-ribbon">
+          <div>
+            <div class="kicker" id="elDraftKicker">✦ 第 1 夜归航 · 仓城古渡夜泊 ✦</div>
+            <h2 class="serif-title dock-scene-title">仓城夜泊 · 漫步大仓桥古渡</h2>
+          </div>
+          <div class="dock-ribbon-right">
+            <button id="btnBoatSong" type="button" class="tool-btn boat-song-btn">🎵 听沈伯唱《云间夜泊船歌》</button>
+            <span class="dock-silver-pill" id="elDraftSub">本夜斩获 0 两 · 累计 0 两</span>
+            <button type="button" class="btn-cta dock-sail-quick" data-hotspot="draft">✦ 选流派即刻启航 →</button>
+          </div>
+        </header>
+
+        <!-- 飘浮于大仓桥月色水面上的船歌实时唱词（点击唱船歌后随洞箫竖琴声缓缓浮现！） -->
+        <div id="boatSongLyric" class="boat-song-lyric hidden">♪ 咿呀——一橹摇开大仓桥，五孔月色照漕船…… ♪</div>
+
+        <!-- 实景场景中的 5 个可点击人物/烟火/灯笼热点（空间化交互，彻底告别表格页签！） -->
+        <div class="pier-hotspots">
+          <button type="button" class="pier-hotspot hs-life" data-hotspot="life">
+            <span class="hs-pulse amber"></span>
+            <span class="hs-lantern warm">🍵</span>
+            <span class="hs-sign">
+              <strong>仓城烟火 · 夜泊生活小景</strong>
+              <small id="hsLifeBadge">炭炉热酒正暖 !</small>
+            </span>
+          </button>
+
+          <button type="button" class="pier-hotspot hs-su" data-hotspot="feast">
+            <span class="hs-pulse"></span>
+            <img src="assets/char_suwanqing.jpg" alt="苏晚晴" class="hs-avatar" />
+            <span class="hs-sign">
+              <strong>苏晚晴 · 秀野夜宴</strong>
+              <small id="elBagSummary">四鳃鲈 0 · 文物 0</small>
+            </span>
+          </button>
+
+          <button type="button" class="pier-hotspot hs-event" data-hotspot="event">
+            <span class="hs-pulse amber"></span>
+            <span class="hs-lantern">🏮</span>
+            <span class="hs-sign">
+              <strong>桥洞奇遇 · 密信灯笼</strong>
+              <small id="hsEventBadge">今夜有新奇遇 !</small>
+            </span>
+          </button>
+
+          <button type="button" class="pier-hotspot hs-shen" data-hotspot="shipyard">
+            <span class="hs-pulse"></span>
+            <img src="assets/char_shenbo.jpg" alt="沈伯" class="hs-avatar" />
+            <span class="hs-sign">
+              <strong>沈伯 · 船坊与特产行市</strong>
+              <small id="elShopSilver">可用纹银 0 两</small>
+            </span>
+          </button>
+
+          <button type="button" class="pier-hotspot hs-sail" data-hotspot="draft">
+            <span class="hs-pulse gold"></span>
+            <img src="assets/char_linchuan.jpg" alt="林川" class="hs-avatar" />
+            <span class="hs-sign gold">
+              <strong>林川 · 掌舵选流派启航 ⛵</strong>
+              <small>三选一秘宝 · 驶入下一夜</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="dock-scene-hint">点击实景码头上的人物或灯笼即可互动：赴苏晚晴夜宴、探桥洞奇遇、找沈伯换船倒货，或点「林川」选流派起航</div>
+
+        <!-- 实景交互浮窗（点击任意人物/灯笼在场景内轻盈展开，关闭即回码头全景） -->
+        <div id="dockDrawer" class="dock-drawer hidden">
+          <div class="dock-drawer-head">
+            <div class="dock-drawer-who">
+              <img id="ddAvatar" src="assets/char_suwanqing.jpg" alt="" class="dd-avatar" />
+              <div>
+                <h3 id="ddTitle">苏晚晴 · 秀野夜宴</h3>
+                <p id="ddQuote">“趁刚出水还活蹦乱跳，把今夜的松江四鳃鲈和古物摆上雅宴吧！”</p>
+              </div>
+            </div>
+            <button id="btnCloseDrawer" type="button" class="tool-btn">回到码头 ✕</button>
+          </div>
+
+          <div id="paneLife" class="drawer-pane hidden">
+            <div class="dilemma-stage">
+              <div id="lifeTitle" class="dl-title">🍵 大仓桥头 · 一碗热黄酒与葱油面</div>
+              <p id="lifeDesc" class="dl-desc"></p>
+              <div id="lifeActions" class="dl-actions"></div>
+              <div id="lifeResult" class="dl-result hidden"></div>
+            </div>
+          </div>
+
+          <div id="paneFeast" class="drawer-pane hidden">
+            <div id="feastGrid" class="spatial-card-row"></div>
+          </div>
+
+          <div id="paneEvent" class="drawer-pane hidden">
+            <div id="dilemmaBox" class="dilemma-stage">
+              <div id="dlTitle" class="dl-title">◈ 意外奇遇</div>
+              <p id="dlDesc" class="dl-desc"></p>
+              <div id="dlActions" class="dl-actions"></div>
+              <div id="dlResult" class="dl-result hidden"></div>
+            </div>
+          </div>
+
+          <div id="paneShipyard" class="drawer-pane hidden">
+            <div class="shipyard-split">
+              <div>
+                <div class="mini-label">⛵ 换购松江名船 &amp; 捕捞神兵</div>
+                <div id="shipyardGrid" class="spatial-card-row compact"></div>
+              </div>
+              <div>
+                <div class="mini-label">📦 仓城特产行情 · <span id="elMarketHint">行情波动中</span></div>
+                <div id="marketGrid" class="spatial-card-row compact"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="paneDraft" class="drawer-pane hidden">
+            <div id="draftCards" class="tarot-row"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 云间人物关系与主线任务手札弹窗（中英双语） -->
+    <section id="journalOverlay" class="overlay hidden">
+      <div class="card journal-card">
+        <div class="modal-head">
+          <div>
+            <div class="kicker" id="jnKicker">✦ 云间沉光手札 · 主线任务与人物关系 ✦</div>
+            <h2 id="jnTitle">松江旧案 · 剧情脉络与人物图谱</h2>
+          </div>
+          <button id="btnCloseJournal" class="tool-btn" type="button">返回水下 ✕</button>
+        </div>
+        <div class="journal-split">
+          <div class="journal-col">
+            <h3 id="jnQuestHead">🧭 主线调查任务</h3>
+            <div id="journalQuests" class="quest-list"></div>
+          </div>
+          <div class="journal-col">
+            <h3 id="jnBondHead">🕸 六大人物关系</h3>
+            <div id="journalBonds" class="bond-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 广富林博物图鉴弹窗 -->
+    <section id="museumOverlay" class="overlay hidden">
+      <div class="card museum-card">
+        <div class="modal-head">
+          <div>
+            <div class="kicker">✦ 广富林水下博物馆 · 馆藏名录 ✦</div>
+            <h2>松江六大传世名物</h2>
+          </div>
+          <button id="btnCloseMuseum" class="tool-btn" type="button">继续捕捞</button>
+        </div>
+        <div id="museumGrid" class="museum-grid"></div>
+      </div>
+    </section>
+
+    <!-- 四夜传奇终局结算与海报导出 -->
+    <section id="finaleOverlay" class="overlay hidden">
+      <div class="card finale-card">
+        <div class="kicker" id="elFinBoatTag">✦ 「云间破浪号」· 四夜松江沉光捕捞大成 ✦</div>
+        <h2 id="elRank">云间守脉人</h2>
+        <p id="elFinPoem" class="fin-poem">“一苇凌波穿五孔，千灯照水见云间。”</p>
+        <p id="elFinEpilogue" class="fin-epilogue"></p>
+        <div class="finale-stats">
+          <div><span>总计纹银</span><strong id="elFinScore">0 两</strong></div>
+          <div><span>广富林馆藏</span><strong id="elFinMuseum">0 / 6</strong></div>
+          <div><span>最高连击 / 首次发现</span><strong id="elFinCombo">×0 · 0项</strong></div>
+        </div>
+        <div id="finaleBadges" class="finale-badges"></div>
+        <div class="finale-actions">
+          <button id="btnPoster" class="btn-ghost" type="button">保存专属松江传奇海报</button>
+          <button id="btnReplay" class="btn-cta" type="button">再来一局冲击高分</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+    <!-- 3 秒图标式操作图鉴（告别文字表格！） -->
+    <section id="guideOverlay" class="overlay hidden">
+      <div class="card guide-card visual-guide">
+        <div class="modal-head">
+          <div>
+            <div class="kicker">✦ 云间操舟图谱 · 一眼上手 ✦</div>
+            <h2>按键与水下目标速览</h2>
+          </div>
+          <button id="btnCloseGuide" class="tool-btn" type="button">返回水下 ✕</button>
+        </div>
+        <div class="keycap-strip">
+          <div class="keycap-item">
+            <kbd>WASD + 左键</kbd>
+            <strong>自由潜游 · 360° 鱼叉</strong>
+            <span>深潜探索 48m 广富林沉城，长按左键蓄力撬明代铁箍官匣</span>
+          </div>
+          <div class="keycap-item">
+            <kbd>空格 / 右键</kbd>
+            <strong>无敌冲刺闪避</strong>
+            <span>零前摇水下疾冲，躲避巨型四鳃鲈皇红线扑杀后绕后暴击</span>
+          </div>
+          <div class="keycap-item">
+            <kbd>Q / E / 回船</kbd>
+            <strong>撒网 · 慢镜 · 卸货补氧</strong>
+            <span>Q 撒网群捕，E 凝神慢镜；渔篓满或低氧时游回乌篷船卸货！</span>
+          </div>
+        </div>
+        <div class="target-legend">
+          <span class="leg-chip">🏮 <strong>荷花河灯</strong> +5秒</span>
+          <span class="leg-chip">🔔 <strong>水师铜锣</strong> 震波惊鱼</span>
+          <span class="leg-chip">📦 <strong>铁箍官匣</strong> 需蓄力撬开</span>
+          <span class="leg-chip">🐟 <strong>四鳃鲈皇</strong> 剩28秒现身</span>
+          <span class="leg-chip">⛵ <strong>夜泊码头</strong> 点人物换船/赴宴/启航</span>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="js/app.js?v=67"></script>
+</body>
+</html>
