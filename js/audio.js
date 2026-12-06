@@ -24,6 +24,14 @@ const SFX_URLS = {
   fish: './assets/audio/sfx_catch_fish.mp3?v=36',
   coin: './assets/audio/sfx_coin.mp3?v=36',
   thud: './assets/audio/sfx_heavy_thud.mp3?v=36',
+  plunge: './assets/audio/sfx_plunge.mp3?v=69',
+};
+
+// v69 三层实景自然环境音场（江南夜水+乌篷船桨 / 深渊潜游水流气泡 / 仓城古街夜市烟火），随水深与场景实时无感交叉淡入淡出！
+const AMB_URLS = {
+  surface: './assets/audio/amb_surface_night.mp3?v=69',
+  underwater: './assets/audio/amb_underwater_deep.mp3?v=69',
+  street: './assets/audio/amb_street_pier.mp3?v=69',
 };
 
 // v68 松江实景人声环境与角色配音（经户外暖混响母带处理，融入水乡夜色！）
@@ -55,6 +63,9 @@ export class DredgeAudio {
     this.bgmBuffers = new Map();
     this.sfxBuffers = new Map();
     this.voBuffers = new Map();
+    this.ambBuffers = new Map();
+    this.ambGains = {};
+    this.ambStarted = new Set();
     this.loadingPromises = new Map();
     this.voSource = null;
     this.natureTimer = null;
@@ -114,6 +125,11 @@ export class DredgeAudio {
     }
     for (const [k, url] of Object.entries(VO_URLS)) {
       this._loadBuffer(`vo:${k}`, url, this.voBuffers, k);
+    }
+    for (const [k, url] of Object.entries(AMB_URLS)) {
+      this._loadBuffer(`amb:${k}`, url, this.ambBuffers, k).then((buf) => {
+        if (buf) this._ensureAmbLayer(k, buf);
+      });
     }
   }
 
@@ -185,6 +201,7 @@ export class DredgeAudio {
       this.waterGain.gain.setTargetAtTime(wg, now, 0.35);
     }
     if (this.started && this.ctx) {
+      this._updateAmbienceMix();
       // 四大水域切换瞬间的辨识度听觉签名（耳朵一秒听出换场景！）
       if (this.mode === 'act2') this.playSonar();
       else if (this.mode === 'act3') this._playSfxBuffer('gong', 0.55, 0.76);
@@ -261,11 +278,12 @@ export class DredgeAudio {
     if (!this.ctx || !this.masterFilter) return;
     const now = this.ctx.currentTime;
 
-    // 随下潜深度自然收窄水下音场
+    // 随下潜深度自然收窄水下音场，并实时在水面夜虫船声 ↔ 深渊潜游水流气泡间平滑过渡！
     const depthCutoff = Math.max(1600, 16000 - Math.pow(Math.max(0, Math.min(1, depth)), 1.3) * 14000);
     const targetFreq = bulletTime ? 540 : depthCutoff;
     this.masterFilter.frequency.setTargetAtTime(targetFreq, now, bulletTime ? 0.06 : 0.22);
     if (bulletTime && !prevBT) this.playBulletTimeDrop();
+    this._updateAmbienceMix();
 
     // 首次潜入 25m+ 广富林深渊：触发 1 声空灵青铜编钟短叹（不循环！）
     if (depth >= 0.52 && !this.deepBellPlayed && !boss) {
@@ -542,6 +560,40 @@ export class DredgeAudio {
   playSynergy() {
     if (!this.ctx || this.muted) return;
     this._playSfxBuffer('gong', 0.88, 0.95 + Math.random() * 0.08);
+  }
+
+  _ensureAmbLayer(key, buf) {
+    if (!this.ctx || this.ambStarted.has(key)) return;
+    this.ambStarted.add(key);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const g = this.ctx.createGain();
+    g.gain.value = 0.0001;
+    src.connect(g);
+    g.connect(this.masterFilter);
+    src.start();
+    this.ambGains[key] = g;
+    this._updateAmbienceMix();
+  }
+
+  _updateAmbienceMix() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const d = Math.max(0, Math.min(1, this.state.depth || 0));
+    const isDock = this.mode === 'dock';
+    const isCut = this.mode === 'cutscene';
+    const targetSurface = isDock ? 0.14 : isCut ? 0.34 : Math.max(0.04, (1 - d * 1.45) * 0.42);
+    const targetUnder   = (isDock || isCut) ? 0.0001 : Math.min(0.46, 0.14 + d * 0.36);
+    const targetStreet  = isDock ? 0.44 : 0.0001;
+    if (this.ambGains.surface)    this.ambGains.surface.gain.setTargetAtTime(targetSurface, now, 0.45);
+    if (this.ambGains.underwater) this.ambGains.underwater.gain.setTargetAtTime(targetUnder, now, 0.45);
+    if (this.ambGains.street)     this.ambGains.street.gain.setTargetAtTime(targetStreet, now, 0.55);
+  }
+
+  playPlunge() {
+    if (!this.ctx || this.muted) return;
+    this._playSfxBuffer('plunge', 0.88, 0.96 + Math.random() * 0.08);
   }
 
   playCoin() {

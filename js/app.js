@@ -2,7 +2,7 @@
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=51';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, resolveTrueEnding } from './story.js?v=47';
 import { ActionEngine } from './engine.js?v=67';
-import { DredgeAudio } from './audio.js?v=68';
+import { DredgeAudio } from './audio.js?v=69';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
 
 const $ = (id) => document.getElementById(id);
@@ -218,6 +218,7 @@ function closeVN() {
   if (engine.timeLeft > 0) {
     engine.running = true;
     audio.setStoryAct(engine.waterIdx + 1);
+    audio.playPlunge();
     updateMusicBtn();
     if (engine.day === 1) {
       setTimeout(() => { if (engine.running) audio.playVoice('shenbo', 0.72); }, 900);
@@ -299,6 +300,7 @@ function renderWaterNav() {
     b.addEventListener('click', () => {
       audio.unlock();
       audio.setStoryAct(idx + 1);
+      audio.playPlunge();
       updateMusicBtn();
       engine.switchWaterLive(idx);
       renderWaterNav();
