@@ -106,6 +106,10 @@ export class ActionEngine {
     this.chargeReadyPlayed = false;
     this.jadeSonarCd = 0;
     this.jadeSonarTimer = 0;
+    // v88 深渊远景巨影（30m+ 水雾深处偶现，营造《渔帆暗涌》式深海敬畏感）
+    this.abyssShadow = { x: -0.25, y: 0.78, dir: 1, spd: 0.028, scale: 1.0, active: true };
+    // v88 前 14 秒零门槛幽灵按键引导状态
+    this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
 
     this.nightBag = { perch: 0, kingPerch: 0, wine: 0, mirror: 0, pottery: 0, scroll: 0, yucong: 0 };
@@ -320,6 +324,10 @@ export class ActionEngine {
     this.chargeReadyPlayed = false;
     this.jadeSonarCd = 0;
     this.jadeSonarTimer = 0;
+    // v88 深渊远景巨影（30m+ 水雾深处偶现，营造《渔帆暗涌》式深海敬畏感）
+    this.abyssShadow = { x: -0.25, y: 0.78, dir: 1, spd: 0.028, scale: 1.0, active: true };
+    // v88 前 14 秒零门槛幽灵按键引导状态
+    this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
     this.nightBag = { perch: 0, kingPerch: 0, wine: 0, mirror: 0, pottery: 0, scroll: 0, yucong: 0 };
     this.activeEvent = null;
@@ -1031,8 +1039,7 @@ export class ActionEngine {
     this.charging = false;
     this.charge = 0;
     this.chargeReadyPlayed = false;
-    this.jadeSonarCd = 0;
-    this.jadeSonarTimer = 0;
+    if (this.ghostHint) this.ghostHint.fired = true;
     this.fireHook(charged);
   }
 
@@ -1210,10 +1217,16 @@ export class ActionEngine {
 
     this.combo += 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
-    // v73 每次捕获叠加细腻微震与镜头脉冲 + 水花爆发，手感直逼《潜水员戴夫》《黑帝斯》！
-    this.shake = Math.max(this.shake, item.kind === 'relic' ? 7 : 3.5);
-    this.camZoom = Math.max(this.camZoom, item.kind === 'relic' ? 1.028 : 1.012);
-    this.spawnSplash(this.diver.x, this.diver.y, item.kind === 'relic' ? 22 : 12, item.kind === 'relic' ? '#ffe294' : '#8ef7ee');
+    // v88 主机级微顿帧（Hitstop）+ 中国五声音阶连击玉磬递增 + 镜头脉冲
+    if (item.kind === 'relic' || item.kind === 'chest' || item.kind === 'turtle') {
+      this.hitStop = Math.max(this.hitStop, 0.048);
+    } else if (item.kind === 'fish' && item.isKing) {
+      this.hitStop = Math.max(this.hitStop, 0.032);
+    }
+    this.audio.playComboChime?.(this.combo);
+    this.shake = Math.max(this.shake, item.kind === 'relic' ? 7.5 : 3.8);
+    this.camZoom = Math.max(this.camZoom, item.kind === 'relic' ? 1.03 : 1.014);
+    this.spawnSplash(this.diver.x, this.diver.y, item.kind === 'relic' ? 24 : 12, item.kind === 'relic' ? '#ffe294' : '#8ef7ee');
     if (this.combo >= this.build.feverThreshold && !this.fever) {
       this.fever = true;
       this.feverTimer = 10;
@@ -1339,6 +1352,7 @@ export class ActionEngine {
     if (!this.running || this.jadeSonarCd > 0) return false;
     this.jadeSonarCd = 6.5;
     this.jadeSonarTimer = 4.8;
+    if (this.ghostHint) this.ghostHint.sonared = true;
     this.audio.playJadeSonar?.();
     this.spawnShockwave(this.diver.x, this.diver.y, '#6cf5e2', 680);
     this.spawnPopup(
@@ -1685,17 +1699,40 @@ export class ActionEngine {
       const px = sl.x * this.w;
       const py = this.waterY + sl.y * (this.worldH - this.waterY);
       const dm = Math.hypot(px - wxM, py - wyM);
-      if (dm < 85) {
+      const dd = Math.hypot(px - d.x, py - d.y);
+      const diverRange = d.dashTimer > 0 ? 175 : 125;
+      if (dd < diverRange) {
+        const boost = d.dashTimer > 0 ? 185 : 125;
+        sl.vx = ((px - d.x) / Math.max(8, dd)) * boost;
+        sl.vy = ((py - d.y) / Math.max(8, dd)) * (boost * 0.55);
+      } else if (dm < 85) {
         sl.vx = ((px - wxM) / Math.max(8, dm)) * 95;
         sl.vy = ((py - wyM) / Math.max(8, dm)) * 45;
       }
       sl.x += (sl.vx * worldDt) / this.w;
       sl.y += (sl.vy * worldDt) / (this.worldH - this.waterY);
-      sl.vy *= 0.96;
+      sl.vx *= 0.985;
+      if (Math.abs(sl.vx) < 22) sl.vx = (sl.vx >= 0 ? 1 : -1) * 24;
+      sl.vy *= 0.95;
       if (sl.x < -0.04) sl.x = 1.04;
       if (sl.x > 1.04) sl.x = -0.04;
       if (sl.y < 0.08) { sl.y = 0.08; sl.vy = Math.abs(sl.vy); }
       if (sl.y > 0.96) { sl.y = 0.96; sl.vy = -Math.abs(sl.vy); }
+    }
+    // v88 深渊远景巨影缓慢游弋 + 首夜幽灵引导检测
+    if (this.abyssShadow) {
+      this.abyssShadow.x += this.abyssShadow.dir * this.abyssShadow.spd * worldDt;
+      if (this.abyssShadow.x > 1.38) {
+        this.abyssShadow.dir = -1;
+        this.abyssShadow.y = 0.66 + Math.random() * 0.22;
+      } else if (this.abyssShadow.x < -0.38) {
+        this.abyssShadow.dir = 1;
+        this.abyssShadow.y = 0.66 + Math.random() * 0.22;
+      }
+    }
+    if (this.ghostHint && this.ghostHint.timer > 0) {
+      this.ghostHint.timer -= rawDt;
+      if (Math.hypot(d.vx, d.vy) > 45) this.ghostHint.moved = true;
     }
 
     // 母船在水面轻缓随林川水平跟随，方便随时上浮卸货！
@@ -2277,6 +2314,27 @@ export class ActionEngine {
       ctx.lineTo(sx - dir * s.size * 2.7, sy + s.size * 0.8);
       ctx.closePath();
       ctx.fill();
+    }
+    // v88 深渊远景巨影（30m+ 水雾深处滑过的庞然古鱼剪影，纯视觉敬畏感！）
+    if (this.abyssShadow) {
+      const as = this.abyssShadow;
+      const ax = as.x * W;
+      const ay = wy + as.y * (this.worldH - wy) + Math.sin(this.time * 0.7) * 18;
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.scale(as.dir, 1);
+      ctx.fillStyle = 'rgba(4, 18, 26, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(115, 0);
+      ctx.quadraticCurveTo(45, -36, -55, -18);
+      ctx.quadraticCurveTo(-115, -6, -155, -34);
+      ctx.lineTo(-132, 0);
+      ctx.lineTo(-158, 32);
+      ctx.quadraticCurveTo(-112, 8, -52, 20);
+      ctx.quadraticCurveTo(45, 36, 115, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
 
@@ -3174,6 +3232,31 @@ export class ActionEngine {
     ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(getLang() === 'en' ? `${depthM}m · Bag ${d.carry.length}/${d.carryMax}` : `${depthM}m · 篓 ${d.carry.length}/${d.carryMax}`, 0, -39);
+    // v88 首夜前 14 秒零门槛幽灵按键引导（做出对应操作自动推进消散）
+    if (this.day === 1 && this.ghostHint && this.ghostHint.timer > 0 && !(this.ghostHint.moved && this.ghostHint.fired && this.ghostHint.sonared)) {
+      const isEn = getLang() === 'en';
+      const hintTxt = !this.ghostHint.moved
+        ? (isEn ? 'WASD Swim Deeper' : 'WASD 潜入水下')
+        : !this.ghostHint.fired
+          ? (isEn ? 'Hold Left-Click Harpoon' : '长按左键 · 蓄力鱼叉')
+          : (isEn ? 'Press F · Jade Sonar' : '按 F · 青玉声呐探宝');
+      const ha = Math.min(0.88, this.ghostHint.timer * 0.45);
+      ctx.save();
+      ctx.globalAlpha = ha;
+      ctx.font = 'bold 11px "PingFang SC", sans-serif';
+      const hw = ctx.measureText(hintTxt).width + 22;
+      ctx.fillStyle = 'rgba(7, 18, 25, 0.78)';
+      ctx.strokeStyle = 'rgba(117, 255, 234, 0.65)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.roundRect(-hw * 0.5, 42, hw, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#9efbf0';
+      ctx.textAlign = 'center';
+      ctx.fillText(hintTxt, 0, 57);
+      ctx.restore();
+    }
     ctx.restore();
   }
 

@@ -1,8 +1,8 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=51';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, resolveTrueEnding } from './story.js?v=47';
-import { ActionEngine } from './engine.js?v=85';
-import { DredgeAudio } from './audio.js?v=87';
+import { ActionEngine } from './engine.js?v=88';
+import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +17,7 @@ let marketTrades = 0;
 let boatCustomName = '云间破浪号';
 let storyPath = 'neutral'; // 'neutral' | 'guardian' | 'tycoon'
 const firstDiscoveries = new Set();
+let lastNightBestRelic = null;
 
 // 电影级四幕视觉小说剧情控制器（演出时暂停倒计时，支持命运抉择与一键跳过）
 let vnState = { act: null, idx: 0 };
@@ -280,17 +281,29 @@ let relicToastTimer = null;
 function showRelicToast(relicId) {
   const def = RELICS[relicId];
   if (!def) return;
+  const isFirst = !firstDiscoveries.has(relicId);
+  firstDiscoveries.add(relicId);
+  if (!lastNightBestRelic || def.value >= (RELICS[lastNightBestRelic]?.value || 0)) {
+    lastNightBestRelic = relicId;
+  }
   const isEn = getLang() === 'en';
   const rName = isEn ? (RELIC_NAMES_EN[relicId] || def.name) : def.name;
   const rEra = isEn ? (RELIC_ERA_EN[relicId] || def.era) : def.era;
   const kEl = document.querySelector('#relicToast .rt-kicker');
-  if (kEl) kEl.textContent = isEn ? '✦ GUANGFULIN RELIC CATALOGED ✦' : '✦ 广富林水下文物入藏 ✦';
+  if (kEl) {
+    kEl.textContent = isFirst
+      ? (isEn ? '✦ FIRST DISCOVERY · SONGJIANG TREASURE ✦' : '✦ 传世首现 · 广富林水下重宝入藏 ✦')
+      : (isEn ? '✦ GUANGFULIN RELIC CATALOGED ✦' : '✦ 广富林水下文物入藏 ✦');
+  }
   $('rtImg').src = def.image;
   $('rtName').textContent = rName;
   $('rtEra').textContent = isEn ? `${rEra} · Base ${def.value} Ag` : `${def.era} · 基础估价 ${def.value}两`;
-  $('relicToast').classList.remove('hidden');
+  const toastEl = $('relicToast');
+  toastEl.classList.remove('hidden');
+  toastEl.style.borderColor = isFirst ? 'rgba(255, 224, 130, 0.92)' : '';
+  toastEl.style.boxShadow = isFirst ? '0 0 28px rgba(255, 210, 102, 0.42), 0 14px 36px rgba(0,0,0,0.65)' : '';
   clearTimeout(relicToastTimer);
-  relicToastTimer = setTimeout(() => $('relicToast').classList.add('hidden'), 3200);
+  relicToastTimer = setTimeout(() => toastEl.classList.add('hidden'), isFirst ? 4200 : 3200);
   const rh = RELIC_HISTORY_CALLOUTS[relicId];
   if (rh) {
     const lineEn = isEn ? RELIC_CALLOUTS_EN[relicId] : null;
@@ -822,13 +835,29 @@ function handleNightEnd() {
   const nextWaterIdx = engine.day % WATERS.length;
   const nextWater = WATERS[nextWaterIdx];
   const nextWaterName = isEn ? (t('waters')[nextWaterIdx] || nextWater.name) : nextWater.name;
-  $('elDraftKicker').textContent = isEn
-    ? `✦ NIGHT ${engine.day} DOCKED · NEXT: ${nextWaterName.toUpperCase()} ✦`
-    : `✦ 第 ${engine.day} 夜归航 · 下一站：${nextWater.name} ✦`;
+  const bestDef = lastNightBestRelic ? RELICS[lastNightBestRelic] : null;
+  const bestName = bestDef ? (isEn ? (RELIC_NAMES_EN[lastNightBestRelic] || bestDef.name) : bestDef.name) : '';
+  $('elDraftKicker').textContent = bestDef
+    ? (isEn
+        ? `✦ NIGHT ${engine.day} DOCKED · SALVAGED 「${bestName}」 · NEXT: ${nextWaterName.toUpperCase()} ✦`
+        : `✦ 第 ${engine.day} 夜重宝归舱「${bestName}」· 下一站：${nextWater.name} ✦`)
+    : (isEn
+        ? `✦ NIGHT ${engine.day} DOCKED · NEXT: ${nextWaterName.toUpperCase()} ✦`
+        : `✦ 第 ${engine.day} 夜归航 · 下一站：${nextWater.name} ✦`);
   const evBadge = $('hsEventBadge');
   if (evBadge) evBadge.textContent = isEn ? 'New Encounter !' : '今夜有新奇遇 !';
   rollMarketPrices();
   renderLifeVignette();
+  if (bestDef) {
+    const descEl = $('lifeDesc');
+    if (descEl) {
+      const react = isEn
+        ? `Old Shen marvels as you step ashore: "You actually raised ${bestName} from the depths!" `
+        : `沈伯提灯迎上石阶惊叹：“你竟真把《${bestName}》从深渊淤泥里请出来了！” `;
+      descEl.textContent = react + descEl.textContent;
+    }
+    lastNightBestRelic = null;
+  }
   renderPierDilemma();
   renderNightFeast();
   renderMarket();
@@ -1057,6 +1086,7 @@ function startGame() {
   marketTrades = 0;
   storyPath = 'neutral';
   firstDiscoveries.clear();
+  lastNightBestRelic = null;
   engine.startRun(0);
   renderWaterNav();
   renderBuildBadges();

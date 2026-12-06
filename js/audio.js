@@ -759,4 +759,28 @@ export class DredgeAudio {
       osc.start(now + delay); osc.stop(now + delay + 0.75);
     });
   }
+
+  // v88 中国五声音阶连击玉磬（宫商角徵羽逐级攀升，营造《黑帝斯》式心流正反馈！）
+  playComboChime(combo = 1) {
+    if (!this.ctx || this.muted) return;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+    const idx = Math.min(scale.length - 1, Math.max(0, combo - 1));
+    const baseFreq = scale[idx];
+    const now = this.ctx.currentTime;
+    [1, 2.0].forEach((mult, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(baseFreq * mult, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 1.006, now + 0.24);
+      const peak = i === 0 ? 0.14 : 0.045;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + (i === 0 ? 0.42 : 0.24));
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.start(now);
+      osc.stop(now + 0.44);
+    });
+  }
 }
