@@ -13,7 +13,7 @@ const CUE_URLS = {
   act1: './assets/audio/bgm_act1_cangcheng.mp3?v=63',
   act2: './assets/audio/bgm_act2_xiuye.mp3?v=63',
   act3: './assets/audio/bgm_act3_guangfulin.mp3?v=63',
-  act4: './assets/audio/bgm_act4_sheshan.mp3?v=63',
+  act4: './assets/audio/bgm_act4_sheshan.mp3?v=73',
   dock: './assets/audio/bgm_dock.mp3?v=63',
   boatsong: './assets/audio/song_boatman.mp3?v=42',
 };
@@ -88,23 +88,32 @@ export class DredgeAudio {
       this.masterFilter.frequency.value = 16000;
 
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.84;
+      this.master.gain.value = this.muted ? 0 : 0.92;
 
-      // 电影级暖色高频柔化滤波（彻底消除 MIDI 尖刺感，让乐器温润如电影原声！）
+      // v73 电影级母带压限器（DynamicsCompressor）：大幅提升全频段冲击力、温暖低频与音场饱满度，零破音！
+      this.compressor = this.ctx.createDynamicsCompressor();
+      this.compressor.threshold.value = -14;
+      this.compressor.knee.value = 18;
+      this.compressor.ratio.value = 4.2;
+      this.compressor.attack.value = 0.005;
+      this.compressor.release.value = 0.16;
+
+      // 释放高频通透度（11500Hz），让古筝、洞箫、大提琴与水花细节清澈有感染力！
       this.musicWarmFilter = this.ctx.createBiquadFilter();
       this.musicWarmFilter.type = 'lowpass';
-      this.musicWarmFilter.frequency.value = 4200;
+      this.musicWarmFilter.frequency.value = 11500;
 
       this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = 0.56;
+      this.musicBus.gain.value = 0.82;
 
       this.sfxBus = this.ctx.createGain();
-      this.sfxBus.gain.value = 0.88;
+      this.sfxBus.gain.value = 0.96;
 
       this.musicBus.connect(this.musicWarmFilter);
       this.musicWarmFilter.connect(this.masterFilter);
       this.sfxBus.connect(this.masterFilter);
-      this.masterFilter.connect(this.master);
+      this.masterFilter.connect(this.compressor);
+      this.compressor.connect(this.master);
       this.master.connect(this.ctx.destination);
 
       this._startWaterAmbience();
@@ -209,8 +218,8 @@ export class DredgeAudio {
       else if (this.mode === 'act1') this._playSfxBuffer('relic', 0.42, 0.92);
 
       const dur = this.mode === 'cutscene' ? 16 : this.mode === 'dock' ? 16 : 16;
-      // v72：持续轻柔呼吸配乐（loop=true，柔和铺底不断档，与三层自然环境音完美融合！）
-      this._playStoryCue(this.mode, dur, true, this.mode === 'act4' ? 0.62 : this.mode === 'cutscene' ? 0.42 : 0.48);
+      // v73：饱满电影级持续配乐（音量充足、层次清晰，与三层自然环境音浑然一体！）
+      this._playStoryCue(this.mode, dur, true, this.mode === 'act4' ? 0.82 : this.mode === 'cutscene' ? 0.58 : 0.68);
     }
   }
 
@@ -542,9 +551,20 @@ export class DredgeAudio {
 
   playHit(perfect = false, combo = 1) {
     if (!this.ctx || this.muted) return;
-    const rate = Math.min(1.22, 0.92 + (combo - 1) * 0.04) * (0.98 + Math.random() * 0.04);
-    if (perfect) this._playSfxBuffer('relic', 0.84, rate);
-    else this._playSfxBuffer('fish', 0.78, rate);
+    const rate = Math.min(1.25, 0.92 + (combo - 1) * 0.045) * (0.98 + Math.random() * 0.04);
+    if (perfect) this._playSfxBuffer('relic', 0.92, rate);
+    else this._playSfxBuffer('fish', 0.86, rate);
+    // 叠加低频打击冲击波（拳拳到肉的捕获质感！）
+    const now = this.ctx.currentTime;
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(perfect ? 118 : 96, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.16);
+    sg.gain.setValueAtTime(perfect ? 0.34 : 0.22, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    sub.connect(sg); sg.connect(this.sfxBus);
+    sub.start(now); sub.stop(now + 0.2);
   }
 
   playChargeRelease() {

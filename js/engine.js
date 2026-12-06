@@ -1192,6 +1192,10 @@ export class ActionEngine {
 
     this.combo += 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
+    // v73 每次捕获叠加细腻微震与镜头脉冲 + 水花爆发，手感直逼《潜水员戴夫》《黑帝斯》！
+    this.shake = Math.max(this.shake, item.kind === 'relic' ? 7 : 3.5);
+    this.camZoom = Math.max(this.camZoom, item.kind === 'relic' ? 1.028 : 1.012);
+    this.spawnSplash(this.diver.x, this.diver.y, item.kind === 'relic' ? 22 : 12, item.kind === 'relic' ? '#ffe294' : '#8ef7ee');
     if (this.combo >= this.build.feverThreshold && !this.fever) {
       this.fever = true;
       this.feverTimer = 10;
@@ -2015,22 +2019,38 @@ export class ActionEngine {
     // 中景/海底 22 株多节 S 形随波摇曳水草（随 4 大水域变色，且会受林川潜游与鼠标水流物理推弯！）
     this._drawSeabedKelp(ctx, W, wy, biome);
 
-    // 四大水域专属丁达尔光柱
+    // 四大水域专属丁达尔光柱 + 水面下方动态交织波光焦散网（Caustic Shimmer Web）
     ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const rx = W * (0.1 + i * 0.16) + Math.sin(this.time * 0.6 + i) * 26;
-      const rayGrad = ctx.createLinearGradient(rx, wy, rx + 70, wy + 520);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) {
+      const rx = W * (0.06 + i * 0.145) + Math.sin(this.time * 0.65 + i * 1.1) * 32;
+      const rayGrad = ctx.createLinearGradient(rx, wy, rx + 85, wy + 560);
       rayGrad.addColorStop(0, biome.ray);
+      rayGrad.addColorStop(0.55, biome.caustic || 'rgba(140, 240, 232, 0.07)');
       rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = rayGrad;
       ctx.beginPath();
-      ctx.moveTo(rx - 28, wy);
-      ctx.lineTo(rx + 28, wy);
-      ctx.lineTo(rx + 120, wy + 520);
-      ctx.lineTo(rx - 10, wy + 520);
+      ctx.moveTo(rx - 32, wy);
+      ctx.lineTo(rx + 32, wy);
+      ctx.lineTo(rx + 135, wy + 560);
+      ctx.lineTo(rx - 12, wy + 560);
       ctx.closePath();
       ctx.fill();
     }
+    // 动态闪烁的水下焦散折射光丝（浅中层 16m 内像真实阳光穿透江面！）
+    ctx.strokeStyle = biome.caustic || 'rgba(170, 252, 242, 0.14)';
+    ctx.lineWidth = 2.0;
+    for (let c = 0; c < 5; c++) {
+      const cy = wy + 34 + c * 62;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 36) {
+        const y = cy + Math.sin(x * 0.018 + this.time * (1.8 + c * 0.25) + c) * 14 + Math.cos(x * 0.032 - this.time * 1.4) * 6;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
     // 秀野秘潭专属：横向高速急流银丝！
     if (biome.currentLines) {
       ctx.strokeStyle = 'rgba(155, 255, 245, 0.22)';
@@ -2846,6 +2866,25 @@ export class ActionEngine {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+    ctx.restore();
+
+    // === v73 电影级体积提灯光束（Volumetric Brass Lantern Cone，照亮暗渊与漂浮金尘！）===
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const lx0 = d.x + d.facing * 20;
+    const ly0 = d.y + 4;
+    const coneL = 340;
+    const coneSpread = 0.34;
+    const beamG = ctx.createRadialGradient(lx0, ly0, 8, lx0, ly0, coneL);
+    beamG.addColorStop(0, 'rgba(255, 230, 148, 0.28)');
+    beamG.addColorStop(0.45, 'rgba(255, 206, 110, 0.11)');
+    beamG.addColorStop(1, 'rgba(255, 180, 72, 0)');
+    ctx.fillStyle = beamG;
+    ctx.beginPath();
+    ctx.moveTo(lx0, ly0);
+    ctx.arc(lx0, ly0, coneL, d.aimAngle - coneSpread, d.aimAngle + coneSpread);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
 
     // 主角林川真实 PBR 透明精灵（带自然潜游起伏、微倾与提灯暖晕！）
