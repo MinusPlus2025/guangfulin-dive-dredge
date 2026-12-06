@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=89';
+import { ActionEngine } from './engine.js?v=90';
 import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
 
@@ -1230,6 +1230,21 @@ window.addEventListener('pointerup', (e) => {
   engine.touchSteer.active = false;
   if (e.button !== 2) engine.releasePress();
 });
+
+// v90 触屏设备虚拟摇杆与动作键绑定（PC 端自动隐藏）
+document.querySelectorAll('[data-tkey]').forEach((btn) => {
+  const k = btn.dataset.tkey;
+  const down = (e) => { e.preventDefault(); e.stopPropagation(); engine.keys[k] = true; };
+  const up = (e) => { e.preventDefault(); e.stopPropagation(); engine.keys[k] = false; };
+  btn.addEventListener('pointerdown', down);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointerleave', up);
+  btn.addEventListener('pointercancel', up);
+});
+$('tBtnFire')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); engine.beginPress(); });
+$('tBtnFire')?.addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); engine.releasePress(); });
+$('tBtnDash')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); engine.triggerDash(); });
+$('tBtnSonar')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); engine.triggerJadeSonar(); });
 
 function handleResize() {
   engine.resize(window.innerWidth, window.innerHeight);

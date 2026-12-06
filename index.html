@@ -119,6 +119,23 @@
       <div class="ctrl-hint"><strong>WASD</strong> 自由潜游 · <strong>左键</strong> 360° 鱼叉(长按蓄力) · <strong>空格/右键</strong> 冲刺闪避 · 游回船底卸货补氧！</div>
     </div>
 
+    <!-- v90 手机/平板触屏自适应极简虚拟操作（PC 键鼠端完全隐藏零干扰！） -->
+    <div id="touchControls" class="touch-controls" aria-label="触屏虚拟控制">
+      <div class="touch-dpad">
+        <button type="button" class="td-btn td-up" data-tkey="w">▲</button>
+        <div class="td-mid">
+          <button type="button" class="td-btn" data-tkey="a">◀</button>
+          <button type="button" class="td-btn" data-tkey="d">▶</button>
+        </div>
+        <button type="button" class="td-btn td-down" data-tkey="s">▼</button>
+      </div>
+      <div class="touch-acts">
+        <button type="button" id="tBtnSonar" class="ta-btn ta-sonar">◎ 声呐</button>
+        <button type="button" id="tBtnDash" class="ta-btn ta-dash">⚡ 冲刺</button>
+        <button type="button" id="tBtnFire" class="ta-btn ta-fire">🔱 蓄力叉</button>
+      </div>
+    </div>
+
     <!-- 电影级无框开放世界开场主画面（直接透出背后流动的广富林水下世界与松江实景！） -->
     <section id="titleOverlay" class="overlay title-cinema-overlay">
       <button id="btnTitleLang" class="tool-btn title-lang-btn" type="button">🌐 中 / EN</button>
@@ -374,6 +391,6 @@
       </div>
     </section>
 
-    <script type="module" src="js/app.js?v=89"></script>
+    <script type="module" src="js/app.js?v=90"></script>
 </body>
 </html>

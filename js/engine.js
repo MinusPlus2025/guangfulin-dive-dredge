@@ -110,6 +110,9 @@ export class ActionEngine {
     this.jadeSonarTimer = 0;
     // v88 深渊远景巨影（30m+ 水雾深处偶现，营造《渔帆暗涌》式深海敬畏感）
     this.abyssShadow = { x: -0.25, y: 0.78, dir: 1, spd: 0.028, scale: 1.0, active: true };
+    // v90 第 4 夜佘山终局：顾清远走私暗船水下探照灯警戒状态
+    this.searchlightWarnCd = 0;
+    this.searchlightDodgeCd = 0;
     // v88 前 14 秒零门槛幽灵按键引导状态
     this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
@@ -330,6 +333,9 @@ export class ActionEngine {
     this.jadeSonarTimer = 0;
     // v88 深渊远景巨影（30m+ 水雾深处偶现，营造《渔帆暗涌》式深海敬畏感）
     this.abyssShadow = { x: -0.25, y: 0.78, dir: 1, spd: 0.028, scale: 1.0, active: true };
+    // v90 第 4 夜佘山终局：顾清远走私暗船水下探照灯警戒状态
+    this.searchlightWarnCd = 0;
+    this.searchlightDodgeCd = 0;
     // v88 前 14 秒零门槛幽灵按键引导状态
     this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
@@ -1811,6 +1817,39 @@ export class ActionEngine {
       this.ghostHint.timer -= rawDt;
       if (Math.hypot(d.vx, d.vy) > 45) this.ghostHint.moved = true;
     }
+    // v90 第 4 夜「佘山星潭」终局截船机制：顾清远走私暗船猩红探照灯扫射水下！
+    if (this.searchlightWarnCd > 0) this.searchlightWarnCd = Math.max(0, this.searchlightWarnCd - rawDt);
+    if (this.searchlightDodgeCd > 0) this.searchlightDodgeCd = Math.max(0, this.searchlightDodgeCd - rawDt);
+    if (this.waterIdx === 3 && this.running) {
+      const sx = this.w * (0.5 + Math.sin(this.time * 0.32) * 0.34);
+      const sy = this.waterY - 6;
+      const beamAng = Math.PI * 0.5 + Math.sin(this.time * 0.76) * 0.50;
+      const dist = Math.hypot(d.x - sx, d.y - sy);
+      if (dist < 600 && d.y > this.waterY + 26) {
+        const angToDiver = Math.atan2(d.y - sy, d.x - sx);
+        let diff = Math.abs(angToDiver - beamAng);
+        if (diff > Math.PI) diff = Math.PI * 2 - diff;
+        if (diff < 0.135) {
+          if (d.dashTimer > 0 || d.invuln > 0) {
+            if (this.searchlightDodgeCd <= 0) {
+              this.searchlightDodgeCd = 2.5;
+              this.score += 80;
+              this.nightScore += 80;
+              this.spawnPopup(d.x, d.y - 42, getLang() === 'en' ? '✦ Slipped Smuggler Searchlight! +80 Ag' : '✦ 无敌冲刺切过暗船探照灯！+80两', '#75ffea', 18);
+              this.audio.playComboChime?.(4);
+            }
+          } else {
+            d.o2 = Math.max(0, d.o2 - 11 * rawDt);
+            d.hurtFlash = Math.max(d.hurtFlash, 0.22);
+            if (this.searchlightWarnCd <= 0) {
+              this.searchlightWarnCd = 3.2;
+              this.audio.playMiss?.();
+              this.spawnPopup(d.x, d.y - 44, getLang() === 'en' ? '⚠ Caught in Gu’s Searchlight! Dash out!' : '⚠ 暴露在顾清远暗船探照灯下！按空格冲刺脱身！', '#ff7456', 18);
+            }
+          }
+        }
+      }
+    }
 
     // 母船在水面轻缓随林川水平跟随，方便随时上浮卸货！
     this.boat.bob = Math.sin(this.time * 2.3) * 4;
@@ -2501,6 +2540,32 @@ export class ActionEngine {
     // 漩涡
     if (this.activeEvent && this.activeEvent.kind === 'vortex') {
       this._drawVortex(ctx, this.activeEvent);
+    }
+    // v90 第 4 夜「佘山星潭」顾清远走私暗船水下猩红探照灯束
+    if (this.waterIdx === 3 && this.running) {
+      const sx = W * (0.5 + Math.sin(this.time * 0.32) * 0.34);
+      const sy = wy - 6;
+      const beamAng = Math.PI * 0.5 + Math.sin(this.time * 0.76) * 0.50;
+      const beamLen = 620;
+      const spread = 0.145;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const sg = ctx.createRadialGradient(sx, sy, 12, sx, sy, beamLen);
+      sg.addColorStop(0, 'rgba(255, 86, 62, 0.36)');
+      sg.addColorStop(0.45, 'rgba(255, 72, 52, 0.16)');
+      sg.addColorStop(1, 'rgba(255, 50, 40, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.arc(sx, sy, beamLen, beamAng - spread, beamAng + spread);
+      ctx.closePath();
+      ctx.fill();
+      // 暗船船底探照灯源红点
+      ctx.fillStyle = 'rgba(255, 110, 82, 0.85)';
+      ctx.beginPath();
+      ctx.arc(sx, sy + 4, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // 波光水面与乌篷母船（带水下发光接驳回氧区！）
