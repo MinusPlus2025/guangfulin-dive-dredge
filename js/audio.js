@@ -9,12 +9,12 @@
 //    - 秀野巨型四鳃鲈皇现身：紧张战乐动态渐入，击败瞬间收尾归于平静！
 
 const CUE_URLS = {
-  cutscene: './assets/audio/bgm_cutscene.mp3?v=63',
-  act1: './assets/audio/bgm_act1_cangcheng.mp3?v=63',
+  cutscene: './assets/audio/bgm_cutscene.mp3?v=74',
+  act1: './assets/audio/bgm_act1_cangcheng.mp3?v=74',
   act2: './assets/audio/bgm_act2_xiuye.mp3?v=63',
-  act3: './assets/audio/bgm_act3_guangfulin.mp3?v=63',
-  act4: './assets/audio/bgm_act4_sheshan.mp3?v=73',
-  dock: './assets/audio/bgm_dock.mp3?v=63',
+  act3: './assets/audio/bgm_act3_guangfulin.mp3?v=74',
+  act4: './assets/audio/bgm_act4_sheshan.mp3?v=74',
+  dock: './assets/audio/bgm_dock.mp3?v=74',
   boatsong: './assets/audio/song_boatman.mp3?v=42',
 };
 
