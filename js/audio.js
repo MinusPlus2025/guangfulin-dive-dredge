@@ -689,4 +689,74 @@ export class DredgeAudio {
     thump(now, 64, 38, 0.24);
     thump(now + 0.18, 54, 32, 0.17);
   }
+
+  // v85 蓄力满格青铜剑鸣（清越泛音，听感一秒确认破甲就绪）
+  playChargeReady() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [587.33, 880, 1174.66].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.015, now + 0.28);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.11 / (idx + 1), now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.36);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(now); osc.stop(now + 0.38);
+    });
+  }
+
+  // v85 铁箍官匣破甲木裂 + 碎银倾泻声
+  playChestCrack() {
+    if (!this.ctx || this.muted) return;
+    this._playSfxBuffer('thud', 0.85, 0.82);
+    setTimeout(() => this._playSfxBuffer('coin', 0.82, 1.08), 90);
+    setTimeout(() => this._playSfxBuffer('relic', 0.72, 1.04), 170);
+  }
+
+  // v85 Boss 猩红冲撞预警深渊低吼
+  playBossTelegraph() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc2.type = 'sine';
+    osc.frequency.setValueAtTime(92, now);
+    osc.frequency.exponentialRampToValueAtTime(46, now + 0.55);
+    osc2.frequency.setValueAtTime(62, now);
+    osc2.frequency.exponentialRampToValueAtTime(34, now + 0.55);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.28, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.6);
+    osc.connect(lp); osc2.connect(lp); lp.connect(g); g.connect(this.sfxBus);
+    osc.start(now); osc2.start(now);
+    osc.stop(now + 0.62); osc2.stop(now + 0.62);
+  }
+
+  // v85 青玉声呐探宝波（F 键水下玉磬回波）
+  playJadeSonar() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [0, 0.24, 0.52].forEach((delay, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      const f = idx === 0 ? 784 : idx === 1 ? 1046.5 : 1318.5;
+      osc.frequency.setValueAtTime(f, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.985, now + delay + 0.65);
+      const peak = 0.16 * Math.pow(0.58, idx);
+      g.gain.setValueAtTime(0.0001, now + delay);
+      g.gain.linearRampToValueAtTime(peak, now + delay + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + delay + 0.72);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(now + delay); osc.stop(now + delay + 0.75);
+    });
+  }
 }

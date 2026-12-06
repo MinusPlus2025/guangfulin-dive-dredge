@@ -1,8 +1,8 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=51';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, resolveTrueEnding } from './story.js?v=47';
-import { ActionEngine } from './engine.js?v=80';
-import { DredgeAudio } from './audio.js?v=77';
+import { ActionEngine } from './engine.js?v=85';
+import { DredgeAudio } from './audio.js?v=85';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=62';
 
 const $ = (id) => document.getElementById(id);
@@ -778,6 +778,8 @@ function renderLifeVignette() {
       engine.build.extraTime += 12;
     }
     audio.playSynergy();
+    if (audio.playVoice) audio.playVoice('pier', 0.48);
+    if (badge) badge.textContent = '已获今夜烟火增益 ✓';
     acts.innerHTML = '';
     res.textContent = `✦ ${opt.result}`;
     res.classList.remove('hidden');
@@ -1118,9 +1120,14 @@ window.addEventListener('keydown', (e) => {
     engine.triggerDash();
   } else if (k === 'e' && engine.running) {
     engine.triggerSonarSkill();
+  } else if (k === 'f' && engine.running && !e.repeat) {
+    engine.triggerJadeSonar();
   } else if (k === 'q' && engine.running) {
     engine.toggleWeapon();
   }
+});
+$('btnJadeSonar')?.addEventListener('click', () => {
+  if (engine.running) engine.triggerJadeSonar();
 });
 window.addEventListener('keyup', (e) => {
   engine.keys[e.key.toLowerCase()] = false;

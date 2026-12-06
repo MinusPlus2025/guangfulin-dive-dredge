@@ -103,6 +103,9 @@ export class ActionEngine {
     this.weapon = 'harpoon';
     this.charging = false;
     this.charge = 0;
+    this.chargeReadyPlayed = false;
+    this.jadeSonarCd = 0;
+    this.jadeSonarTimer = 0;
     this.goalCleared = false;
 
     this.nightBag = { perch: 0, kingPerch: 0, wine: 0, mirror: 0, pottery: 0, scroll: 0, yucong: 0 };
@@ -314,6 +317,9 @@ export class ActionEngine {
     this.coins = [];
     this.charging = false;
     this.charge = 0;
+    this.chargeReadyPlayed = false;
+    this.jadeSonarCd = 0;
+    this.jadeSonarTimer = 0;
     this.goalCleared = false;
     this.nightBag = { perch: 0, kingPerch: 0, wine: 0, mirror: 0, pottery: 0, scroll: 0, yucong: 0 };
     this.activeEvent = null;
@@ -768,6 +774,9 @@ export class ActionEngine {
     this.weapon = this.weapon === 'harpoon' ? 'net' : 'harpoon';
     this.charging = false;
     this.charge = 0;
+    this.chargeReadyPlayed = false;
+    this.jadeSonarCd = 0;
+    this.jadeSonarTimer = 0;
     this.audio.playWoodClick(this.weapon === 'net' ? 1.25 : 0.9);
     if (this.tutStep === 1) this.tutStep = 2;
     this.spawnPopup(
@@ -1021,6 +1030,9 @@ export class ActionEngine {
     const charged = this.charge >= 0.72;
     this.charging = false;
     this.charge = 0;
+    this.chargeReadyPlayed = false;
+    this.jadeSonarCd = 0;
+    this.jadeSonarTimer = 0;
     this.fireHook(charged);
   }
 
@@ -1238,7 +1250,12 @@ export class ActionEngine {
       const isEn = getLang() === 'en';
       const dispName = isEn ? (RELIC_NAMES_EN[item.relicId] || item.name) : item.name;
       this.diver.carry.push({ name: dispName, value: val, isRelic: item.kind === 'relic' || item.kind === 'turtle' || item.kind === 'chest' });
-      this.audio.playHit(item.kind === 'relic' || item.kind === 'turtle', this.combo);
+      if (item.kind === 'chest') {
+        this.audio.playChestCrack?.();
+        this.spawnSplash(this.diver.x, this.diver.y, 24, '#ffd966');
+      } else {
+        this.audio.playHit(item.kind === 'relic' || item.kind === 'turtle', this.combo);
+      }
       this.spawnPopup(
         this.diver.x,
         this.diver.y - 36,
@@ -1317,6 +1334,23 @@ export class ActionEngine {
     }
   }
 
+  // v85 青玉声呐探宝波（F 键：照亮全图 48m 隐藏传世重宝、铁箍官匣与古碑！）
+  triggerJadeSonar() {
+    if (!this.running || this.jadeSonarCd > 0) return false;
+    this.jadeSonarCd = 6.5;
+    this.jadeSonarTimer = 4.8;
+    this.audio.playJadeSonar?.();
+    this.spawnShockwave(this.diver.x, this.diver.y, '#6cf5e2', 680);
+    this.spawnPopup(
+      this.diver.x,
+      this.diver.y - 44,
+      getLang() === 'en' ? '✦ Jade Sonar! Hidden Relics Marked ✦' : '✦ 青玉声呐回波！深渊重宝方位已标记 ✦',
+      '#75ffea',
+      19
+    );
+    return true;
+  }
+
   _hitBoss(bx, by, isCrit = false) {
     if (!this.boss) return;
     const bonusCrit = isCrit || this.boss.state === 'winded';
@@ -1333,23 +1367,59 @@ export class ActionEngine {
       this.nightScore += reward;
       this.bossKills += 1;
       this.nightBag.kingPerch += 2;
-      this.hitStop = 0.095;
-      this.camZoom = 1.065;
-      this.cinemaFlash = 0.85;
-      this._spawnCoins(bx, by, 18);
-      this.spawnShockwave(bx, by, '#ffe078', 360);
-      this.spawnPopup(bx, by - 30, `👑 击破秀野巨型四鳃鲈皇！+${reward}两！`, '#ffe078', 26);
+      // v85 击杀巨鲈皇 0.45 秒史诗子弹时间定格 + 鎏金爆鳞 + 必爆稀世传世玉琮！
+      this.hitStop = 0.11;
+      this.bulletTime = Math.max(this.bulletTime, 0.45);
+      this.camZoom = 1.075;
+      this.cinemaFlash = 0.9;
+      this._spawnCoins(bx, by, 22);
+      this.spawnShockwave(bx, by, '#ffe078', 420);
+      this.spawnSplash(bx, by, 48, '#ffd966');
+      this.spawnPopup(bx, by - 32, `👑 斩落秀野巨型四鳃鲈皇！+${reward}两！`, '#ffe078', 26);
       this.audio.playSynergy();
+      const dropDef = RELICS.yucong;
+      if (dropDef) {
+        this.entities.push({
+          kind: 'relic',
+          relicId: 'yucong',
+          name: dropDef.name,
+          x: bx,
+          y: Math.min(this.worldH - 70, by + 18),
+          radius: dropDef.radius,
+          weight: dropDef.weight,
+          value: 880,
+          color: dropDef.color,
+          vx: 0,
+          phase: 0,
+          caught: false,
+        });
+      }
       this.boss = null;
       this._checkGoal();
     } else {
-      this.spawnPopup(
-        bx,
-        by - 28,
-        bonusCrit ? `💥 绕后弱点暴击！鲈皇剩余 ${this.boss.hp} 血！` : `命中巨鲈皇！剩余 ${this.boss.hp} 血！`,
-        bonusCrit ? '#ffe078' : '#ff9c6b',
-        21
-      );
+      // v85 残血 (hp === 1) 触发狂暴二阶段：暗渊水涡吸力展开 + 猩红低吼！
+      if (this.boss.hp === 1 && !this.boss.phase2) {
+        this.boss.phase2 = true;
+        this.shake = 18;
+        this.cinemaFlash = 0.55;
+        this.audio.playBossTelegraph?.();
+        this.spawnShockwave(bx, by, '#ff4d3d', 300);
+        this.spawnPopup(
+          bx,
+          by - 48,
+          getLang() === 'en' ? '🔥 Boss Phase 2! Abyssal Vortex Unleashed!' : '🔥 鲈皇狂暴二阶段！暗渊漩涡吸力展开！',
+          '#ff6b4a',
+          23
+        );
+      } else {
+        this.spawnPopup(
+          bx,
+          by - 28,
+          bonusCrit ? `💥 绕后弱点暴击！鲈皇剩余 ${this.boss.hp} 血！` : `命中巨鲈皇！剩余 ${this.boss.hp} 血！`,
+          bonusCrit ? '#ffe078' : '#ff9c6b',
+          21
+        );
+      }
     }
     this._emitHud();
   }
@@ -1680,9 +1750,18 @@ export class ActionEngine {
       }
     }
 
-    // 蓄力条推进
+    // 蓄力条推进 + v85 满格青铜剑鸣提示
+    if (this.jadeSonarCd > 0) this.jadeSonarCd = Math.max(0, this.jadeSonarCd - rawDt);
+    if (this.jadeSonarTimer > 0) this.jadeSonarTimer = Math.max(0, this.jadeSonarTimer - rawDt);
     if (this.charging) {
       this.charge = Math.min(1, this.charge + rawDt / 0.42);
+      if (this.charge >= 0.72 && !this.chargeReadyPlayed) {
+        this.chargeReadyPlayed = true;
+        this.audio.playChargeReady?.();
+        this.spawnShockwave(d.x, d.y, '#ffe078', 74);
+      }
+    } else {
+      this.chargeReadyPlayed = false;
     }
 
     // 2. 更新鱼叉
@@ -1851,18 +1930,19 @@ export class ActionEngine {
         if (b.x > this.w - 90) { b.x = this.w - 90; b.vx = -Math.abs(b.vx); }
         if (b.stateTimer <= 0) {
           b.state = 'telegraph';
-          b.stateTimer = 1.05; // 1.05 秒清晰猩红冲撞预警线！
+          b.stateTimer = b.phase2 ? 0.82 : 1.05; // 二阶段预警更紧凑！
           b.chargeAngle = Math.atan2(d.y - b.y, d.x - b.x);
-          this.audio.playWoodClick(0.65);
+          this.audio.playBossTelegraph?.();
         }
       } else if (b.state === 'telegraph') {
         // 锁定冲锋角度前 0.5s 轻微追踪，后 0.5s 锁定让玩家有绝对公平的闪避窗口！
-        if (b.stateTimer > 0.5) b.chargeAngle = Math.atan2(d.y - b.y, d.x - b.x);
+        if (b.stateTimer > 0.45) b.chargeAngle = Math.atan2(d.y - b.y, d.x - b.x);
         if (b.stateTimer <= 0) {
           b.state = 'charge';
           b.stateTimer = 0.72;
-          b.vx = Math.cos(b.chargeAngle) * 560;
-          b.vy = Math.sin(b.chargeAngle) * 560;
+          const spd = b.phase2 ? 690 : 560;
+          b.vx = Math.cos(b.chargeAngle) * spd;
+          b.vy = Math.sin(b.chargeAngle) * spd;
           this.audio.playSonar();
         }
       } else if (b.state === 'charge') {
@@ -1887,8 +1967,19 @@ export class ActionEngine {
         b.x += b.vx * worldDt;
         if (b.stateTimer <= 0) {
           b.state = 'patrol';
-          b.stateTimer = 2.8;
-          b.vx = (d.x >= b.x ? 1 : -1) * 135;
+          b.stateTimer = b.phase2 ? 2.1 : 2.8;
+          b.vx = (d.x >= b.x ? 1 : -1) * (b.phase2 ? 175 : 135);
+        }
+      }
+      // v85 二阶段暗渊漩涡柔和吸力（未冲刺时把林川轻微拉向 Boss 周围）
+      if (b.phase2 && d.dashTimer <= 0) {
+        const vx = b.x - d.x;
+        const vy = b.y - d.y;
+        const dist = Math.hypot(vx, vy);
+        if (dist > 65 && dist < 270) {
+          const pull = (1 - dist / 270) * 115 * worldDt;
+          d.x += (vx / dist) * pull;
+          d.y += (vy / dist) * pull;
         }
       }
     }
@@ -2319,6 +2410,31 @@ export class ActionEngine {
 
     // Boss（含黑帝斯式红线冲撞预警！）
     if (this.boss) this._drawBoss(ctx, this.boss);
+    // v85 青玉声呐探宝标记（F 键激活 4.8s：穿透暗渊高亮标注所有重宝、铁箍官匣与未勘察古碑！）
+    if (this.jadeSonarTimer > 0) {
+      ctx.save();
+      const sa = Math.min(1, this.jadeSonarTimer * 1.2);
+      const pulse = 0.65 + 0.35 * Math.sin(this.time * 10);
+      ctx.globalAlpha = sa * pulse;
+      for (const e of this.entities) {
+        if (e.caught) continue;
+        if (e.kind !== 'relic' && e.kind !== 'chest' && e.kind !== 'turtle') continue;
+        ctx.strokeStyle = '#75ffea';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, (e.radius || 28) + 14 + Math.sin(this.time * 8) * 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe294';
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y - (e.radius || 28) - 24);
+        ctx.lineTo(e.x + 6, e.y - (e.radius || 28) - 16);
+        ctx.lineTo(e.x, e.y - (e.radius || 28) - 8);
+        ctx.lineTo(e.x - 6, e.y - (e.radius || 28) - 16);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // 撒网与鱼叉
     for (const n of this.nets) this._drawNet(ctx, n);
@@ -3304,6 +3420,19 @@ export class ActionEngine {
 
     ctx.save();
     ctx.translate(b.x, b.y);
+    // v85 二阶段暗渊漩涡视觉环
+    if (b.phase2) {
+      ctx.save();
+      ctx.rotate(this.time * 2.8);
+      ctx.strokeStyle = 'rgba(255, 88, 62, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([18, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 128 + Math.sin(this.time * 8) * 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     const dir = b.vx < 0 ? -1 : 1;
     ctx.save();
     ctx.scale(dir, 1);
