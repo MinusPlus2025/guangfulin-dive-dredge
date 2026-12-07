@@ -806,4 +806,68 @@ export class DredgeAudio {
     src.connect(bp); bp.connect(g); g.connect(this.sfxBus);
     src.start(now);
   }
+
+  // v104 42m 广富林千年青铜古钟深鸣（真实多泛音拍频余韵，3.6 秒悠远回荡！）
+  playAncientBellToll() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const partials = [
+      { f: 110.0, gain: 0.30, dur: 3.6 },
+      { f: 221.2, gain: 0.16, dur: 2.9 },
+      { f: 330.8, gain: 0.10, dur: 2.2 },
+      { f: 523.2, gain: 0.06, dur: 1.6 },
+      { f: 880.0, gain: 0.035, dur: 0.9 },
+    ];
+    for (const p of partials) {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.f, now);
+      osc.frequency.exponentialRampToValueAtTime(p.f * 0.996, now + p.dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(p.gain, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + p.dur);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(now); osc.stop(now + p.dur + 0.05);
+    }
+  }
+
+  // v104 十二年旧案关键证物出土悬疑玉磬乐句（破案高光听感！）
+  playClueDiscovery() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const notes = [440, 523.25, 659.25, 880, 1046.5];
+    notes.forEach((f, idx) => {
+      const t = now + idx * 0.085;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.14 * Math.pow(0.88, idx), t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.65);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(t); osc.stop(t + 0.68);
+    });
+  }
+
+  // v104 祥瑞赤金鲤皇 / 官匣欧皇暴击 ×2 五声庆典连奏！
+  playLuckyJackpot() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    notes.forEach((f, idx) => {
+      const t = now + idx * 0.065;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.48);
+      osc.connect(g); g.connect(this.sfxBus);
+      osc.start(t); osc.stop(t + 0.5);
+    });
+    setTimeout(() => this._playSfxBuffer('coin', 0.88, 1.12), 180);
+  }
 }

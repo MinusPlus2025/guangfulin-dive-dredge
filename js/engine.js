@@ -270,6 +270,10 @@ export class ActionEngine {
       'assets/sprites/relic_wine.png',
       'assets/sprites/sprite_stele.png',
       'assets/sprites/sprite_timber.png',
+      'assets/sprites/sprite_lucky_carp.png',
+      'assets/sprites/sprite_clue.png',
+      'assets/sprites/sprite_mine.png',
+      'assets/sprites/sprite_bell.png',
     ];
     for (const src of list) {
       if (this.images.has(src)) continue;
@@ -1341,7 +1345,7 @@ export class ActionEngine {
       this._spawnCoins(this.diver.x, this.diver.y, 12);
       this.spawnShockwave(this.diver.x, this.diver.y, '#ff8e66', 260);
       this.spawnSplash(this.diver.x, this.diver.y, 28, '#ffe294');
-      this.audio.playSynergy();
+      this.audio.playClueDiscovery?.();
       this.spawnPopup(
         this.diver.x,
         this.diver.y - 46,
@@ -1400,6 +1404,7 @@ export class ActionEngine {
       this.diver.o2 = this.diver.maxO2;
       this.fever = true;
       this.feverTimer = Math.max(this.feverTimer, 10);
+      this.audio.playLuckyJackpot?.();
       this._spawnCoins(this.diver.x, this.diver.y, 18);
       this.spawnShockwave(this.diver.x, this.diver.y, '#ffe066', 320);
       this.spawnPopup(
@@ -1411,6 +1416,7 @@ export class ActionEngine {
       );
     } else if ((item.kind === 'chest' || item.kind === 'turtle') && Math.random() < 0.28) {
       val *= 2;
+      this.audio.playLuckyJackpot?.();
       this._spawnCoins(this.diver.x, this.diver.y, 14);
       this.spawnShockwave(this.diver.x, this.diver.y, '#ffd966', 240);
       this.spawnPopup(
@@ -2139,8 +2145,8 @@ export class ActionEngine {
                 this.hitStop = 0.08;
                 this.shake = 14;
                 this.camZoom = 1.05;
-                this.audio.playGong?.();
-                setTimeout(() => this.audio.playSynergy?.(), 180);
+                this.audio.playAncientBellToll?.();
+                setTimeout(() => this.audio.playSynergy?.(), 320);
                 this.spawnShockwave(e.x, e.y, '#ffe294', 520);
                 this.spawnSplash(e.x, e.y, 40, '#ffe294');
                 this._spawnCoins(e.x, e.y, 12);
@@ -4041,7 +4047,7 @@ export class ActionEngine {
     ctx.rotate(Math.cos(this.time * 4.2 + e.phase) * 0.085);
     const swim = 1 + Math.sin(this.time * (e.isKing ? 12 : 9) + e.phase) * 0.055;
     ctx.scale(swim, 2 - swim);
-    const img = this.images.get(e.isKing ? 'assets/sprites/sprite_boss_perch.png' : 'assets/sprites/sprite_perch.png');
+    const img = this.images.get(e.isLuckyCarp ? 'assets/sprites/sprite_lucky_carp.png' : (e.isKing ? 'assets/sprites/sprite_boss_perch.png' : 'assets/sprites/sprite_perch.png'));
     const fw = e.isKing ? 96 : 68;
     const fh = img && img.naturalWidth > 0 ? fw * (img.naturalHeight / img.naturalWidth) : fw * 0.52;
     if (e.isKing) {
@@ -4366,20 +4372,20 @@ export class ActionEngine {
     ctx.arc(0, 0, 38, 0, Math.PI * 2);
     ctx.fill();
 
-    // 蜡封青铜证物筒造型
-    ctx.rotate(Math.sin(this.time * 1.8 + e.phase) * 0.16);
-    ctx.fillStyle = '#3d2b1f';
-    ctx.strokeStyle = '#ffd978';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.roundRect(-16, -9, 32, 18, 5);
-    ctx.fill();
-    ctx.stroke();
-    // 朱红火漆印记
-    ctx.fillStyle = '#e04838';
-    ctx.beginPath();
-    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-    ctx.fill();
+    // v104 高精度蜡封青铜证物密筒精灵
+    ctx.rotate(Math.sin(this.time * 1.8 + e.phase) * 0.14);
+    const cImg = this.images.get('assets/sprites/sprite_clue.png');
+    if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+      ctx.drawImage(cImg, -34, -34, 68, 68);
+    } else {
+      ctx.fillStyle = '#3d2b1f';
+      ctx.strokeStyle = '#ffd978';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-16, -9, 32, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.fillStyle = '#ffe594';
     ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
@@ -4411,28 +4417,19 @@ export class ActionEngine {
     ctx.arc(0, 0, 40, 0, Math.PI * 2);
     ctx.fill();
 
-    // 铁刺与黑铁球壳
-    ctx.strokeStyle = '#5c666c';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4 + this.time * 0.25;
+    // v104 高精度黑铁走私水雷精灵（随水波微旋 + 猩红核心脉动）
+    const mImg = this.images.get('assets/sprites/sprite_mine.png');
+    if (mImg && mImg.complete && mImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.rotate(Math.sin(this.time * 0.8 + e.phase) * 0.18);
+      ctx.drawImage(mImg, -31, -31, 62, 62);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#20282e';
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
-      ctx.lineTo(Math.cos(a) * 23, Math.sin(a) * 23);
-      ctx.stroke();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = '#20282e';
-    ctx.strokeStyle = '#7e8a92';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // 中心红警灯
-    ctx.fillStyle = `rgba(255, 86, 66, ${(0.45 + 0.55 * blink).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(0, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
     if (this._nearFocus(e.x, e.y)) {
       ctx.fillStyle = '#ff9882';
       ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
@@ -4455,22 +4452,19 @@ export class ActionEngine {
     ctx.arc(0, 0, 54, 0, Math.PI * 2);
     ctx.fill();
 
-    // 青铜古钟剪影与鎏金云纹
-    ctx.fillStyle = e.rung ? '#4b4024' : '#263836';
-    ctx.strokeStyle = '#ffd978';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(-12, -22);
-    ctx.quadraticCurveTo(0, -30, 12, -22);
-    ctx.lineTo(20, 16);
-    ctx.quadraticCurveTo(0, 24, -20, 16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffe294';
-    ctx.beginPath();
-    ctx.arc(0, -27, 4.5, 0, Math.PI * 2);
-    ctx.fill();
+    // v104 高精度广富林千年青铜古钟精灵
+    const bImg = this.images.get('assets/sprites/sprite_bell.png');
+    if (bImg && bImg.complete && bImg.naturalWidth > 0) {
+      ctx.drawImage(bImg, -36, -38, 72, 72);
+    } else {
+      ctx.fillStyle = e.rung ? '#4b4024' : '#263836';
+      ctx.strokeStyle = '#ffd978';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     if (this._nearFocus(e.x, e.y) || !e.rung) {
       ctx.fillStyle = '#ffe694';
       ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
