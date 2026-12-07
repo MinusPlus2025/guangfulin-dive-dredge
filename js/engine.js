@@ -116,6 +116,8 @@ export class ActionEngine {
     this.searchlightDodgeCd = 0;
     // v96 丝滑入水扑通转场计时器（与 audio.playPlunge() 声画 1:1 同步）
     this.plungeTimer = 0;
+    // v98 42m 广富林千年古钟隐藏彩蛋：敲响后 10 秒文脉护体（无限氧气 + 金光涟漪）
+    this.bellBlessTimer = 0;
     // v88 前 14 秒零门槛幽灵按键引导状态
     this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
@@ -340,6 +342,8 @@ export class ActionEngine {
     this.searchlightDodgeCd = 0;
     // v96 丝滑入水扑通转场计时器（与 audio.playPlunge() 声画 1:1 同步）
     this.plungeTimer = 0;
+    // v98 42m 广富林千年古钟隐藏彩蛋：敲响后 10 秒文脉护体（无限氧气 + 金光涟漪）
+    this.bellBlessTimer = 0;
     // v88 前 14 秒零门槛幽灵按键引导状态
     this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
@@ -630,6 +634,23 @@ export class ActionEngine {
         });
       }
     }
+
+    // v98 42m 深渊隐藏彩蛋「广富林千年沉水古钟」（敲响获 10 秒无限氧气文脉护体 + 260两！）
+    const bpos = findSpot(160, W - 160, wy + deep * 0.85, wy + deep * 0.92, 90);
+    this.entities.push({
+      kind: 'bell',
+      name: '广富林千年古钟',
+      x: bpos.x,
+      y: bpos.y,
+      radius: 30,
+      weight: 2.0,
+      value: 260,
+      color: '#ffe08a',
+      vx: 0,
+      phase: 0,
+      rung: false,
+      caught: false,
+    });
 
     const fishCount = biome.fishCount + (this.weather?.extraKings || 0);
     for (let i = 0; i < fishCount; i++) {
@@ -992,6 +1013,9 @@ export class ActionEngine {
         } else if (e.kind === 'mine') {
           title = isEn ? '💣 Smuggler Underwater Mine' : '💣 顾清远暗船水下暗雷';
           sub = isEn ? 'Avoid! Or Charged Harpoon to Detonate & Stun Fish' : '勿碰！长按蓄力鱼叉引爆可震晕鱼群爆银！';
+        } else if (e.kind === 'bell') {
+          title = isEn ? '🔔 Ancient Guangfulin Bell (42m Secret)' : '🔔 广富林千年沉水古钟（深渊彩蛋）';
+          sub = isEn ? 'Ring for 10s Infinite O₂ Blessing + 260 Ag!' : '鱼叉敲响获 10 秒「文脉护体」无限氧气 +260两！';
         } else if (e.kind === 'fish') {
           title = isEn ? (e.isKing ? 'Golden Perch King' : 'Four-Gilled Perch') : e.name;
           sub = isEn ? `${e.value} Ag · Q Cast Net / Harpoon` : `估价 ${e.value}两 · 鱼叉或 Q 撒网`;
@@ -1934,7 +1958,12 @@ export class ActionEngine {
       d.o2 = Math.min(d.maxO2, d.o2 + rawDt * 34);
     } else {
       const drainRate = 3.2 + depthRatio * 4.6;
-      d.o2 -= drainRate * rawDt;
+      if (this.bellBlessTimer > 0) {
+        this.bellBlessTimer = Math.max(0, this.bellBlessTimer - rawDt);
+        d.o2 = d.maxO2;
+      } else {
+        d.o2 -= drainRate * rawDt;
+      }
       if (d.o2 <= 0) {
         d.x = this.boat.x;
         d.y = this.waterY + 46;
@@ -2029,6 +2058,41 @@ export class ActionEngine {
                 this.shake = 5;
                 h.state = 'reel';
               }
+              break;
+            }
+            if (e.kind === 'bell') {
+              if (!e.rung) {
+                e.rung = true;
+                this.bellBlessTimer = 10.0;
+                this.diver.o2 = this.diver.maxO2;
+                const reward = Math.round(260 * this.build.goldMult);
+                this.score += reward;
+                this.nightScore += reward;
+                this.hitStop = 0.08;
+                this.shake = 14;
+                this.camZoom = 1.05;
+                this.audio.playGong?.();
+                setTimeout(() => this.audio.playSynergy?.(), 180);
+                this.spawnShockwave(e.x, e.y, '#ffe294', 520);
+                this.spawnSplash(e.x, e.y, 40, '#ffe294');
+                this._spawnCoins(e.x, e.y, 12);
+                for (const fe of this.entities) {
+                  if (!fe.caught && fe.kind === 'fish') fe.stunned = Math.max(fe.stunned || 0, 5.5);
+                }
+                this.spawnPopup(
+                  e.x,
+                  e.y - 44,
+                  getLang() === 'en' ? `🔔 Ancient Bell Rung! 10s Infinite O₂ +${reward} Ag!` : `🔔 敲响广富林千年古钟！10秒文脉护体（无限氧气）+${reward}两！`,
+                  '#ffe694',
+                  22
+                );
+                this._checkGoal();
+                this._emitHud();
+              } else {
+                this.audio.playGong?.();
+                this.spawnShockwave(e.x, e.y, '#ffe294', 240);
+              }
+              h.state = 'reel';
               break;
             }
             if (e.kind === 'mine') {
@@ -2707,6 +2771,7 @@ export class ActionEngine {
       else if (e.kind === 'timber') this._drawTimber(ctx, e);
       else if (e.kind === 'clue') this._drawClue(ctx, e);
       else if (e.kind === 'mine') this._drawMine(ctx, e);
+      else if (e.kind === 'bell') this._drawBell(ctx, e);
 
       if (this.running && (e.kind === 'relic' || e.kind === 'orb' || e.kind === 'turtle' || e.kind === 'chest')) {
         const dist = Math.hypot(e.x - this.diver.x, e.y - this.diver.y);
@@ -4174,6 +4239,50 @@ export class ActionEngine {
       ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(getLang() === 'en' ? '💣 Mine (Charge to Blast)' : '💣 走私暗雷（蓄力引爆）', 0, -26);
+    }
+    ctx.restore();
+  }
+
+  // v98 42m 深渊隐藏彩蛋「广富林千年沉水青铜古钟」
+  _drawBell(ctx, e) {
+    ctx.save();
+    ctx.translate(e.x, e.y + Math.sin(this.time * 1.4) * 2.5);
+    const glow = e.rung ? 0.45 : 0.25 + Math.sin(this.time * 3.2) * 0.12;
+    const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 54);
+    g.addColorStop(0, `rgba(255, 224, 134, ${glow.toFixed(2)})`);
+    g.addColorStop(1, 'rgba(255, 196, 72, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 54, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 青铜古钟剪影与鎏金云纹
+    ctx.fillStyle = e.rung ? '#4b4024' : '#263836';
+    ctx.strokeStyle = '#ffd978';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, -22);
+    ctx.quadraticCurveTo(0, -30, 12, -22);
+    ctx.lineTo(20, 16);
+    ctx.quadraticCurveTo(0, 24, -20, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffe294';
+    ctx.beginPath();
+    ctx.arc(0, -27, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (this._nearFocus(e.x, e.y) || !e.rung) {
+      ctx.fillStyle = '#ffe694';
+      ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        e.rung
+          ? (getLang() === 'en' ? '🔔 Bell Blessed ✓' : '🔔 古钟已鸣 · 文脉长明')
+          : (getLang() === 'en' ? '🔔 42m Ancient Bell' : '🔔 广富林千年古钟'),
+        0,
+        -35
+      );
     }
     ctx.restore();
   }
