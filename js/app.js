@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=95';
+import { ActionEngine } from './engine.js?v=96';
 import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=91';
 
@@ -77,16 +77,17 @@ function applyLanguage() {
   setTxt('#btnCloseGuide', t('guideClose'));
   const GUIDE_ZH = {
     keycaps: [
-      ['WASD / 方向键', '360° 自由潜游', '潜入 48 米广富林水底，随时游回水面乌篷船卸货补氧'],
-      ['鼠标左键 (可长按)', '青铜鱼叉 / 蓄力重击', '左键疾射鱼叉，按住 0.4 秒蓄力释放「穿甲重击」撬开明代官银箱'],
-      ['空格 / 鼠标右键', '水下无敌冲刺', '瞬移穿过暗流与鱼群撞击，躲避巨型四鳃鲈皇冲锋'],
-      ['Q / E 键', '撒网 & 凝神子弹时间', 'Q 切换「江南撒网」群捕鱼群与河灯；E 开启 4 秒全场慢动作'],
+      ['WASD + 左键', '自由潜游 · 360° 鱼叉', '潜入 48m 广富林深渊，长按左键 0.4s 蓄力撬明代官匣、引爆暗雷'],
+      ['空格 / 右键', '无敌冲刺闪避', '零前摇水下疾冲，穿过暗船探照灯与四鳃鲈皇红线扑杀后绕后暴击'],
+      ['Q / E / F', '撒网 · 慢镜 · 青玉声呐', 'Q 撒网群捕，E 凝神慢镜，F 青玉声呐标出深渊重宝与旧案铁证！'],
     ],
     chips: [
-      '<b>🫙 广富林古物：</b>良渚玉琮、黑陶鼎、董其昌画卷，高价且计入博物馆图鉴',
-      '<b>🐟 松江四鳃鲈：</b>受惊会逃跑，先用 Q 撒网或蓄力鱼叉精准拦截',
-      '<b>🏮 祈福河灯 / 气眼：</b>触碰或捕获立即补充氧气与时间，深潜续航必备',
-      '<b>⚠️ 水底沉木/铁锚：</b>重物拖慢动作，游回水面乌篷船底即可满载变现！',
+      '<b>🔍 旧案铁证：</b>四大水域各藏 1 件关键证物，集齐 3 件解锁隐藏真结局 S',
+      '<b>💣 走私暗雷：</b>勿直接触碰！长按蓄力鱼叉或无敌冲刺可引爆震晕鱼群 ×1.8',
+      '<b>🏮 荷花河灯 / 气眼：</b>触碰或捕获立即补氧 +5 秒，深潜续航必备',
+      '<b>🔔 水师铜锣：</b>击响震波惊晕鱼群并翻倍估价，连击触发五声音阶玉磬',
+      '<b>🐟 巨型四鳃鲈皇：</b>冲刺躲过红线扑杀，趁鎏金弱点准星暴击必爆玉琮',
+      '<b>⌨ 快捷按键：</b>J 开关志略 · M 静音 · Esc 关弹窗 · 游回乌篷船底满载卸货',
     ],
   };
   const gData = lang === 'en' ? GUIDE_EN : GUIDE_ZH;
@@ -218,6 +219,7 @@ function closeVN() {
   $('cinemaBars')?.classList.remove('active');
   if (engine.timeLeft > 0) {
     engine.running = true;
+    engine.triggerPlungeEntry?.();
     audio.setStoryAct(engine.waterIdx + 1);
     audio.playPlunge();
     updateMusicBtn();
@@ -339,6 +341,7 @@ function renderWaterNav() {
       audio.playPlunge();
       updateMusicBtn();
       engine.switchWaterLive(idx);
+      engine.triggerPlungeEntry?.();
       renderWaterNav();
       const sh = SCENE_HISTORY[w.id];
       const shEn = getLang() === 'en' ? SCENE_HISTORY_EN[w.id] : null;

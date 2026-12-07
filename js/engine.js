@@ -114,6 +114,8 @@ export class ActionEngine {
     // v90 第 4 夜佘山终局：顾清远走私暗船水下探照灯警戒状态
     this.searchlightWarnCd = 0;
     this.searchlightDodgeCd = 0;
+    // v96 丝滑入水扑通转场计时器（与 audio.playPlunge() 声画 1:1 同步）
+    this.plungeTimer = 0;
     // v88 前 14 秒零门槛幽灵按键引导状态
     this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
@@ -336,6 +338,8 @@ export class ActionEngine {
     // v90 第 4 夜佘山终局：顾清远走私暗船水下探照灯警戒状态
     this.searchlightWarnCd = 0;
     this.searchlightDodgeCd = 0;
+    // v96 丝滑入水扑通转场计时器（与 audio.playPlunge() 声画 1:1 同步）
+    this.plungeTimer = 0;
     // v88 前 14 秒零门槛幽灵按键引导状态
     this.ghostHint = { moved: false, fired: false, sonared: false, timer: 14 };
     this.goalCleared = false;
@@ -1456,6 +1460,17 @@ export class ActionEngine {
     }
   }
 
+  // v96 跃水入渊电影级入场动效（乌篷船摇晃 + 水面双环溅花 + 气泡瀑布！）
+  triggerPlungeEntry() {
+    this.plungeTimer = 0.85;
+    this.boat.rock = 0.14;
+    this.diver.x = this.boat.x;
+    this.diver.y = this.waterY + 34;
+    this.diver.vy = 165;
+    this.spawnShockwave(this.boat.x, this.waterY + 4, '#9ef7ee', 140);
+    this.spawnSplash(this.boat.x, this.waterY + 6, 26, '#c8fbf6');
+  }
+
   // v85 青玉声呐探宝波（F 键：照亮全图 48m 隐藏传世重宝、铁箍官匣与古碑！）
   triggerJadeSonar() {
     if (!this.running || this.jadeSonarCd > 0) return false;
@@ -1842,6 +1857,21 @@ export class ActionEngine {
     if (this.ghostHint && this.ghostHint.timer > 0) {
       this.ghostHint.timer -= rawDt;
       if (Math.hypot(d.vx, d.vy) > 45) this.ghostHint.moved = true;
+    }
+    if (this.plungeTimer > 0) {
+      this.plungeTimer = Math.max(0, this.plungeTimer - rawDt);
+      if (Math.random() < 0.72) {
+        this.particles.push({
+          x: d.x + (Math.random() - 0.5) * 24,
+          y: d.y - 6 + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 32,
+          vy: -55 - Math.random() * 48,
+          r: 2 + Math.random() * 2.8,
+          color: 'rgba(205, 252, 248, 0.78)',
+          life: 0.65,
+          maxLife: 0.65,
+        });
+      }
     }
     // v90 第 4 夜「佘山星潭」终局截船机制：顾清远走私暗船猩红探照灯扫射水下！
     if (this.searchlightWarnCd > 0) this.searchlightWarnCd = Math.max(0, this.searchlightWarnCd - rawDt);
@@ -2863,6 +2893,19 @@ export class ActionEngine {
 
     // === 2. 《渔帆暗涌》式深渊黑暗 + 林川防水铜灯笼动态光锥 ===
     this._renderDepthLanternMask(ctx, W, H, camY);
+
+    // v96 34m+ 深渊水压暗角层次感（随下潜深度柔滑增强，凸显 48m 沉城敬畏感！）
+    const curDepthM = Math.max(0, ((this.diver.y - this.waterY) / Math.max(1, this.worldH - this.waterY)) * 48);
+    if (this.running && curDepthM >= 32) {
+      const pAlpha = Math.min(0.42, ((curDepthM - 32) / 16) * 0.42);
+      ctx.save();
+      const vg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.30, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
+      vg.addColorStop(0, 'rgba(2, 8, 16, 0)');
+      vg.addColorStop(1, `rgba(2, 6, 14, ${pAlpha.toFixed(3)})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
 
     // === 2B. 前景 3D 视差摇曳水草剪影 + 近镜头虚化景深光斑（Unreal/Ori 电影级立体景深！）===
     ctx.save();
