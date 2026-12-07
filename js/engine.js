@@ -1810,6 +1810,15 @@ export class ActionEngine {
 
     d.x = Math.max(36, Math.min(this.w - 36, d.x + d.vx * rawDt));
     d.y = Math.max(this.waterY + 28, Math.min(this.worldH - 46, d.y + d.vy * rawDt));
+    // v99 第 2 夜「秀野秘潭」中层碧翠急流推力带（14m–24m 顺流滑行加速！）
+    if (this.waterIdx === 1 && this.running && d.dashTimer <= 0) {
+      const curTop = this.waterY + (this.worldH - this.waterY) * 0.28;
+      const curBot = this.waterY + (this.worldH - this.waterY) * 0.48;
+      if (d.y >= curTop && d.y <= curBot) {
+        const flowDir = Math.sin(this.time * 0.22) >= 0 ? 1 : -1;
+        d.x = Math.max(36, Math.min(this.w - 36, d.x + flowDir * 72 * rawDt));
+      }
+    }
 
     // 瞄准角指向鼠标在世界坐标系中的位置
     const worldMouseY = this.mouse.y + this.cameraY;
@@ -2699,6 +2708,30 @@ export class ActionEngine {
     if (this.activeEvent && this.activeEvent.kind === 'vortex') {
       this._drawVortex(ctx, this.activeEvent);
     }
+    // v99 第 2 夜「秀野秘潭」可视化碧翠急流推力带（14m–24m 顺流加速绸带）
+    if (this.waterIdx === 1 && this.running) {
+      const curTop = wy + (this.worldH - wy) * 0.28;
+      const curH = (this.worldH - wy) * 0.20;
+      const flowDir = Math.sin(this.time * 0.22) >= 0 ? 1 : -1;
+      ctx.save();
+      const cg = ctx.createLinearGradient(0, curTop, 0, curTop + curH);
+      cg.addColorStop(0, 'rgba(92, 245, 224, 0)');
+      cg.addColorStop(0.5, 'rgba(92, 245, 224, 0.085)');
+      cg.addColorStop(1, 'rgba(92, 245, 224, 0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(0, curTop, W, curH);
+      ctx.strokeStyle = 'rgba(130, 252, 238, 0.34)';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 9; i++) {
+        const rx = (((i * 190 + this.time * 165 * flowDir) % (W + 180)) + (W + 180)) % (W + 180) - 90;
+        const ry = curTop + ((i * 37) % Math.max(40, curH - 20)) + 10;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.quadraticCurveTo(rx + 42 * flowDir, ry + Math.sin(this.time * 4 + i) * 7, rx + 84 * flowDir, ry);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // v90 第 4 夜「佘山星潭」顾清远走私暗船水下猩红探照灯束
     if (this.waterIdx === 3 && this.running) {
       const sx = W * (0.5 + Math.sin(this.time * 0.32) * 0.34);
@@ -3183,6 +3216,26 @@ export class ActionEngine {
       ctx.fillText(bannerText, W * 0.5, by + 26);
       ctx.restore();
     }
+    // v99 广富林千年古钟「文脉护体（10s 无限氧气）」顶部流金倒计时徽章
+    if (this.running && this.bellBlessTimer > 0) {
+      ctx.save();
+      const txt = isEnHud
+        ? `🔔 ANCIENT BELL BLESSING · INFINITE O₂ ${this.bellBlessTimer.toFixed(1)}s`
+        : `🔔 千年古钟 · 文脉护体（无限氧气 ${this.bellBlessTimer.toFixed(1)}s）`;
+      ctx.font = 'bold 13px "PingFang SC", sans-serif';
+      const tw = ctx.measureText(txt).width + 32;
+      ctx.fillStyle = 'rgba(42, 28, 8, 0.88)';
+      ctx.strokeStyle = '#ffe078';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect((W - tw) * 0.5, 102, tw, 30, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fff0b2';
+      ctx.textAlign = 'center';
+      ctx.fillText(txt, W * 0.5, 122);
+      ctx.restore();
+    }
 
     // 右侧极简深渊声呐纵尺（0m 乌篷船 → 48m 深渊，一眼定位气眼、官匣与巨鲈皇！）
     if (this.running) {
@@ -3591,6 +3644,19 @@ export class ActionEngine {
     // === Diegetic 身侧弧形氧气条 + 蓄力条 + 渔篓件数 ===
     ctx.save();
     ctx.translate(d.x, d.y);
+    // v99 千年古钟文脉护体：林川周身旋转鎏金护体光环！
+    if (this.bellBlessTimer > 0) {
+      ctx.save();
+      ctx.rotate(this.time * 1.8);
+      ctx.strokeStyle = `rgba(255, 226, 134, ${(0.55 + Math.sin(this.time * 8) * 0.2).toFixed(2)})`;
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([14, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     const o2Ratio = Math.max(0, Math.min(1, d.o2 / d.maxO2));
     ctx.strokeStyle = 'rgba(10, 22, 30, 0.65)';
     ctx.lineWidth = 4.5;

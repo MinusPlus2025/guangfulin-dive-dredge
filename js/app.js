@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=98';
+import { ActionEngine } from './engine.js?v=99';
 import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97';
 
@@ -681,41 +681,52 @@ const HOTSPOT_META = {
     avatar: 'assets/char_shenbo.jpg',
     speaker: 'shenbo',
     title: '仓城烟火 · 夜泊生活小景',
+    titleEn: 'Cangcheng Hearth · Midnight Vignette',
     quote: '“忙完一趟深潜，先坐下喝碗温酒、听听松江老城里的家长里短吧。”',
+    quoteEn: '“After a deep dive, sit by the charcoal brazier with warm rice wine and local tales.”',
   },
   feast: {
     avatar: 'assets/char_suwanqing.jpg',
     speaker: 'suwanqing',
     title: '苏晚晴 · 秀野夜宴',
+    titleEn: 'Su Wanqing · Xiuye Night Banquet',
     quote: '“刚出水的四鳃鲈与古物，趁热烹制或设展，才值仓城头等身价！”',
+    quoteEn: '“Fresh Four-Gilled Perch and rare relics fetch top silver at Cangcheng’s finest table!”',
   },
   event: {
     avatar: 'assets/char_guqingyuan.jpg',
     speaker: 'guqingyuan',
     title: '大仓桥洞 · 密信奇遇',
+    titleEn: 'Bridge Arch · Midnight Encounter',
     quote: '“子夜桥洞下的每笔买卖与密信，都可能改写明日松江水道的风向。”',
+    quoteEn: '“Every whispered deal beneath Dacang Bridge can shift the currents of Songjiang.”',
   },
   shipyard: {
     avatar: 'assets/char_shenbo.jpg',
     speaker: 'shenbo',
     title: '沈伯 · 仓城船坊与行市',
+    titleEn: 'Old Shen · Shipyard & Specialty Market',
     quote: '“想下广富林深潭，先换条好船、备齐神兵，顺手把松江特产趁低收高卖！”',
+    quoteEn: '“Upgrade your vessel, forge stronger gear, and trade Songjiang specialties for profit!”',
   },
   draft: {
     avatar: 'assets/char_linchuan.jpg',
     speaker: 'linchuan',
     title: '林川 · 掌舵择一秘宝即刻启航',
+    titleEn: 'Lin Chuan · Choose a Relic Build & Sail',
     quote: '“选定今夜压舱秘宝，咱们这就解缆驶入下一片松江古水域！”',
+    quoteEn: '“Pick one relic blessing for the hull, and let’s cast off into the next Songjiang water!”',
   },
 };
 
 function openDockHotspot(name) {
   const meta = HOTSPOT_META[name];
   if (!meta) return;
+  const isEn = getLang() === 'en';
   audio.playCharacterMotif(meta.speaker);
   $('ddAvatar').src = meta.avatar;
-  $('ddTitle').textContent = meta.title;
-  $('ddQuote').textContent = meta.quote;
+  $('ddTitle').textContent = isEn && meta.titleEn ? meta.titleEn : meta.title;
+  $('ddQuote').textContent = isEn && meta.quoteEn ? meta.quoteEn : meta.quote;
   $('paneLife').classList.toggle('hidden', name !== 'life');
   $('paneFeast').classList.toggle('hidden', name !== 'feast');
   $('paneEvent').classList.toggle('hidden', name !== 'event');
