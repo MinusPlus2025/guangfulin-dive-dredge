@@ -7,7 +7,7 @@
 
 import { WATERS, RELICS, BOATS } from './roguelike.js?v=89';
 import { CASE_CLUES } from './story.js?v=89';
-import { getLang, RELIC_NAMES_EN } from './i18n.js?v=91';
+import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97';
 
 export class ActionEngine {
   constructor(canvas, audio, callbacks) {
@@ -2906,6 +2906,18 @@ export class ActionEngine {
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
+    // v97 黄金狂潮（Golden Fever）全屏鎏金脉动光晕边框（黑帝斯式高燃心流视觉反馈！）
+    if (this.running && this.fever) {
+      const fa = 0.16 + Math.sin(this.time * 7.5) * 0.06;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const fg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.36, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
+      fg.addColorStop(0, 'rgba(255, 206, 92, 0)');
+      fg.addColorStop(1, `rgba(255, 196, 72, ${fa.toFixed(3)})`);
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
 
     // === 2B. 前景 3D 视差摇曳水草剪影 + 近镜头虚化景深光斑（Unreal/Ori 电影级立体景深！）===
     ctx.save();
@@ -3245,6 +3257,20 @@ export class ActionEngine {
     for (const v of this.vents) {
       ctx.beginPath();
       ctx.arc(x, toY(v.y), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // v97 十二年旧案关键证物纵尺信标（脉动绯金菱形，直觉提示证物所在水深！）
+    for (const e of this.entities) {
+      if (e.caught || e.kind !== 'clue') continue;
+      const cy = toY(e.y);
+      const r = 4.6 + Math.sin(this.time * 8) * 1.2;
+      ctx.fillStyle = '#ff9268';
+      ctx.beginPath();
+      ctx.moveTo(x, cy - r);
+      ctx.lineTo(x + r, cy);
+      ctx.lineTo(x, cy + r);
+      ctx.lineTo(x - r, cy);
+      ctx.closePath();
       ctx.fill();
     }
 

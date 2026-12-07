@@ -1415,3 +1415,12 @@ h2 { font-size: 25px; letter-spacing: 2px; color: #ffebc2; margin-bottom: 6px; }
 .td-btn { width: 44px; height: 44px; font-size: 16px; }
 .ta-btn { padding: 10px 16px; font-size: 13px; min-width: 82px; }
 .ta-fire { border-color: rgba(255, 218, 128, 0.72); color: #ffe594; padding: 13px 18px; }
+
+/* === v97 开场青玉徽章呼吸流金微光（Steam 旗舰级首屏质感） === */
+@keyframes emblemBreathe {
+  0%, 100% { filter: drop-shadow(0 0 14px rgba(255, 214, 120, 0.36)) drop-shadow(0 8px 22px rgba(0, 0, 0, 0.65)); transform: translateY(0px); }
+  50% { filter: drop-shadow(0 0 26px rgba(130, 248, 238, 0.52)) drop-shadow(0 10px 26px rgba(0, 0, 0, 0.72)); transform: translateY(-3px); }
+}
+.title-emblem-img {
+  animation: emblemBreathe 4.2s ease-in-out infinite;
+}

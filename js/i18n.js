@@ -219,16 +219,17 @@ export const SCENE_HISTORY_EN = {
 
 export const GUIDE_EN = {
   keycaps: [
-    ['WASD + L-Click', 'Free Dive · 360° Harpoon', 'Explore 48m sunken ruins; hold L-Click to charge & crack Ming Iron Chests'],
-    ['Space / R-Click', 'Invincible Dash', 'Zero-startup underwater dodge—evade Boss red lunge & strike its weak point'],
-    ['Q / E / Boat', 'Cast Net · Slow-Mo · Bank', 'Q casts net, E slows time; swim up to the Wupeng boat to bank loot & refill O₂'],
+    ['WASD + L-Click', 'Free Dive · 360° Harpoon', 'Explore 48m ruins; hold L-Click 0.4s to crack Ming Chests & detonate Mines'],
+    ['Space / R-Click', 'Invincible Dash', 'Zero-startup dodge—slip past Searchlights & Boss lunges to counter-crit'],
+    ['Q / E / F', 'Net · Slow-Mo · Jade Sonar', 'Q casts net, E slows time, F pulses Jade Sonar to reveal Relics & Case Clues!'],
   ],
   chips: [
-    '🏮 <strong>Lotus Lantern</strong> +5s/+O₂',
-    '🔔 <strong>Naval Gong</strong> Stuns Fish',
-    '📦 <strong>Iron Chest</strong> Charge Shot',
-    '🐟 <strong>Perch Boss</strong> Spawns at 28s',
-    '⛵ <strong>Night Pier</strong> Click NPCs to Trade',
+    '<b>🔍 Case Evidence:</b> 1 hidden clue per water—collect 3+ for Secret True Ending S',
+    '<b>💣 Smuggler Mines:</b> Avoid! Charged Harpoon or Dash detonates & stuns fish ×1.8',
+    '<b>🏮 Lotus Lantern / Vent:</b> Refills O₂ & +5s time for deep-abyss runs',
+    '<b>🔔 Naval Gong:</b> Shockwave stuns fish ×1.6; combos ring pentatonic jade chimes',
+    '<b>🐟 Perch King Boss:</b> Dodge red lunge, strike its golden weak-spot reticle',
+    '<b>⌨ Hotkeys:</b> J Journal · M Mute · Esc Close · Swim up to Wupeng Boat to bank!',
   ],
 };
 
