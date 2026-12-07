@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=92';
+import { ActionEngine } from './engine.js?v=94';
 import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=91';
 
@@ -998,21 +998,35 @@ function openMuseum() {
   const mk = document.querySelector('#museumOverlay .kicker');
   const mh = document.querySelector('#museumOverlay h2');
   const mb = $('btnCloseMuseum');
-  if (mk) mk.textContent = isEn ? '✦ GUANGFULIN UNDERWATER MUSEUM · ARCHIVE ✦' : '✦ 广富林水下博物馆 · 馆藏名录 ✦';
-  if (mh) mh.textContent = isEn ? 'Six Heritage Relics of Songjiang' : '松江六大传世名物';
+  if (mk) {
+    mk.textContent = isEn
+      ? `✦ GUANGFULIN UNDERWATER MUSEUM · ${engine.museum.size}/6 CATALOGED · VALUE ×${engine.museumMult.toFixed(2)} ✦`
+      : `✦ 广富林水下博物馆 · 馆藏进度 ${engine.museum.size}/6 · 全水域估价加成 ×${engine.museumMult.toFixed(2)} ✦`;
+  }
+  if (mh) mh.textContent = isEn ? 'Six Heritage Relics of Songjiang' : '松江六大传世名物 · 考古鉴宝录';
   if (mb) mb.textContent = isEn ? 'Resume Dive' : '继续捕捞';
+  const PROVENANCE = {
+    wine: { zh: '明嘉靖水次西仓漕运封坛佳酿，温饮佐四鳃鲈为仓城绝味。', en: 'Ming-era aged rice wine sealed along Dacang Bridge grain wharves.' },
+    perch: { zh: '《松江府志》载唯秀野桥下最佳，清乾隆南巡亲赞“江南第一名鱼”。', en: 'Praised by Emperor Qianlong; iconic four-gilled perch of Xiuye Bridge.' },
+    mirror: { zh: '唐天宝十年置华亭县（松江古称），镜背铭文暗藏祖父沉船记号。', en: 'Tang-dynasty Huating bronze mirror bearing grandfather’s submerged mark.' },
+    pottery: { zh: '1958 年广富林考古出土四千年黑陶文化层，黑如漆、薄如纸。', en: '4,000-year Neolithic black pottery excavated at Guangfulin since 1958.' },
+    scroll: { zh: '明末松江画派宗师董其昌真迹，笔墨尽显云间九峰三泖山水意韵。', en: 'Masterwork of Ming painter Dong Qichang depicting Songjiang’s Nine Peaks.' },
+    yucong: { zh: '距今四千余年良渚神徽玉琮，内圆外方，乃上海之根镇馆重宝。', en: '4,000-year Liangzhu jade cong—the crown jewel of Shanghai’s ancient root.' },
+  };
   const grid = $('museumGrid');
   grid.innerHTML = '';
   for (const def of Object.values(RELICS)) {
     const owned = engine.museum.has(def.id);
     const rName = isEn ? (RELIC_NAMES_EN[def.id] || def.name) : def.name;
     const rEra = isEn ? (RELIC_ERA_EN[def.id] || def.era) : def.era;
+    const note = PROVENANCE[def.id]?.[isEn ? 'en' : 'zh'] || '';
     const card = document.createElement('div');
     card.className = `mus-card ${owned ? '' : 'locked'}`;
     card.innerHTML = `
       <img src="${def.image}" alt="${rName}" />
       <h4>${owned ? rName : '???'}</h4>
       <p>${owned ? (isEn ? `${rEra} · Base ${def.value} Ag` : `${def.era} · 基础 ${def.value}两`) : (isEn ? 'Dive deep into Songjiang waters to discover' : '潜入松江深水打捞解锁')}</p>
+      ${owned && note ? `<p style="margin-top:4px;font-size:11px;opacity:.82;line-height:1.45">${note}</p>` : ''}
     `;
     grid.appendChild(card);
   }

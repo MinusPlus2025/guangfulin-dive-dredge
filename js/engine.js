@@ -1307,6 +1307,18 @@ export class ActionEngine {
       this.hitStop = Math.max(this.hitStop, 0.032);
     }
     this.audio.playComboChime?.(this.combo);
+    // v94 鬼泣/黑帝斯式水下连击里程碑称号播报（×3 破浪 / ×5 惊渊 / ×8 云间神手）
+    if (this.combo === 3 || this.combo === 5 || this.combo === 8 || this.combo === 12) {
+      const isEn = getLang() === 'en';
+      const titles = {
+        3: isEn ? '✦ ×3 WAVEBREAKER ✦' : '✦ ×3 破浪连击 ✦',
+        5: isEn ? '✦ ×5 ABYSSAL MASTER ✦' : '✦ ×5 惊渊神技 ✦',
+        8: isEn ? '✦ ×8 CLOUD-RIVER LEGEND ✦' : '✦ ×8 云间神手 · 冠绝松江 ✦',
+        12: isEn ? '✦ ×12 MYTHIC SALVAGER ✦' : '✦ ×12 广富林无双神话 ✦',
+      };
+      this.spawnShockwave(this.diver.x, this.diver.y, '#ffe078', 220);
+      this.spawnPopup(this.diver.x, this.diver.y - 76, titles[this.combo], '#ffe694', 24);
+    }
     this.shake = Math.max(this.shake, item.kind === 'relic' ? 7.5 : 3.8);
     this.camZoom = Math.max(this.camZoom, item.kind === 'relic' ? 1.03 : 1.014);
     this.spawnSplash(this.diver.x, this.diver.y, item.kind === 'relic' ? 24 : 12, item.kind === 'relic' ? '#ffe294' : '#8ef7ee');
@@ -1393,6 +1405,14 @@ export class ActionEngine {
     this.audio.playCoin();
     if (!emergency) {
       this.audio.playSynergy();
+      if (count >= 3) {
+        // v94 满载归舱金雨狂欢：追加镜头脉冲、双环鎏金震波与五声凯旋尾音！
+        this.camZoom = Math.max(this.camZoom, 1.045);
+        this.spawnShockwave(this.boat.x, this.waterY - 6, '#ffe078', 240);
+        this.spawnSplash(this.boat.x, this.waterY - 8, 32, '#ffd966');
+        setTimeout(() => this.audio.playComboChime?.(6), 110);
+        setTimeout(() => this.audio.playComboChime?.(8), 230);
+      }
       if (this.tutStep === 2) this.tutStep = 3;
       const isEn = getLang() === 'en';
       this.spawnPopup(
@@ -2748,7 +2768,23 @@ export class ActionEngine {
       ctx.fill();
       ctx.restore();
     }
-    // 点击乌篷船点亮的归航金色导引线
+    // 点击乌篷船点亮的归航金色导引线 + v94 满篓靠近船底时自动降下暖金接应光锥！
+    if (this.running && this.diver.carry.length > 0 && Math.hypot(this.diver.x - this.boat.x, this.diver.y - this.waterY) < 210) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hg = ctx.createLinearGradient(this.boat.x, this.waterY, this.boat.x, this.waterY + 170);
+      hg.addColorStop(0, 'rgba(255, 224, 134, 0.34)');
+      hg.addColorStop(1, 'rgba(255, 210, 102, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.moveTo(this.boat.x - 42, this.waterY);
+      ctx.lineTo(this.boat.x + 42, this.waterY);
+      ctx.lineTo(this.boat.x + 88, this.waterY + 170);
+      ctx.lineTo(this.boat.x - 88, this.waterY + 170);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     if (this.running && this.boatGuideTimer > 0) {
       ctx.save();
       ctx.strokeStyle = `rgba(255, 224, 138, ${Math.min(0.8, this.boatGuideTimer * 0.35).toFixed(3)})`;
