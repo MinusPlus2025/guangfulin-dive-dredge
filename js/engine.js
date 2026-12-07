@@ -723,6 +723,12 @@ export class ActionEngine {
   _spawnBoss() {
     this.bossSpawned = true;
     this.bossBannerTimer = 4.0;
+    const isEn = getLang() === 'en';
+    this.depthBanner = {
+      title: isEn ? '👑 XIUYE ABYSSAL PERCH KING 👑' : '👑 秀野巨型四鳃鲈皇 · 现身深渊 👑',
+      sub: isEn ? 'Dash past crimson lunge, then counter-strike its golden weak spot!' : '空格冲刺闪避红线扑杀，趁力竭破绽蓄力暴击！',
+      timer: 4.0,
+    };
     const fromLeft = Math.random() > 0.5;
     this.boss = {
       x: fromLeft ? 90 : this.w - 90,
@@ -3809,10 +3815,21 @@ export class ActionEngine {
       ctx.fillRect(-44 + i * 30, -57, 24, 8);
     }
     if (b.state === 'winded') {
+      // v95 破绽弱点鎏金呼吸锁定准星（一眼识别 2× 暴击窗口！）
+      ctx.save();
+      ctx.rotate(this.time * 2.2);
+      ctx.strokeStyle = `rgba(255, 224, 120, ${(0.72 + Math.sin(this.time * 12) * 0.25).toFixed(2)})`;
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 56 + Math.sin(this.time * 10) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
       ctx.fillStyle = '#ffe078';
-      ctx.font = 'bold 12px "PingFang SC", sans-serif';
+      ctx.font = 'bold 13px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('✦ 破绽！快反击暴击！', 0, -70);
+      ctx.fillText(getLang() === 'en' ? '✦ VULNERABLE! STRIKE FOR 2× CRIT! ✦' : '✦ 破绽！快蓄力反击暴击！✦', 0, -72);
     }
     ctx.restore();
   }

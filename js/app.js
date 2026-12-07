@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=94';
+import { ActionEngine } from './engine.js?v=95';
 import { DredgeAudio } from './audio.js?v=88';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=91';
 
@@ -1095,6 +1095,19 @@ function exportPoster() {
   ctx.strokeStyle = '#e0b868';
   ctx.lineWidth = 4;
   ctx.strokeRect(24, 24, 1152, 627);
+  ctx.strokeStyle = 'rgba(224, 184, 104, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(34, 34, 1132, 607);
+
+  // 右上角朱红篆印「松江 · 上海之根」
+  ctx.fillStyle = 'rgba(188, 54, 42, 0.92)';
+  ctx.fillRect(1026, 48, 126, 38);
+  ctx.strokeStyle = '#ffdfb0';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(1030, 52, 118, 30);
+  ctx.fillStyle = '#fff6e6';
+  ctx.font = 'bold 16px "Songti SC", serif';
+  ctx.fillText('松江·上海之根', 1038, 73);
 
   ctx.fillStyle = '#c84438';
   ctx.fillRect(56, 446, 108, 34);
@@ -1111,11 +1124,11 @@ function exportPoster() {
   ctx.fillText($('elFinPoem').textContent, 56, 574);
 
   ctx.fillStyle = '#cbe0de';
-  ctx.font = '21px "PingFang SC", sans-serif';
+  ctx.font = '20px "PingFang SC", sans-serif';
   ctx.fillText(
-    `四夜总计 ${engine.score} 两纹银  ·  广富林馆藏 ${engine.museum.size}/6  ·  最高连击 ×${engine.maxCombo}  ·  首次发现 ${firstDiscoveries.size} 项`,
+    `四夜总计 ${engine.score} 两纹银 · 广富林馆藏 ${engine.museum.size}/6 · 旧案铁证 ${engine.cluesFound.size}/4 · 最高连击 ×${engine.maxCombo}`,
     56,
-    618
+    616
   );
   const a = document.createElement('a');
   a.href = c.toDataURL('image/png');
@@ -1219,6 +1232,14 @@ window.addEventListener('keydown', (e) => {
     if (!$('museumOverlay').classList.contains('hidden')) { $('btnCloseMuseum')?.click(); return; }
     if (!$('guideOverlay').classList.contains('hidden')) { $('btnCloseGuide')?.click(); return; }
     if (!$('dockDrawer').classList.contains('hidden')) { closeDockDrawer(); return; }
+  }
+  // v95 顶级叙事体验：视觉小说剧情页支持 Space / Enter 丝滑推进下一句（无抉择按钮时）
+  if ((e.code === 'Space' || e.key === 'Enter') && !$('vnOverlay').classList.contains('hidden') && !e.repeat) {
+    if ($('vnChoices')?.classList.contains('hidden')) {
+      e.preventDefault();
+      $('btnNextVN')?.click();
+    }
+    return;
   }
   if (k === 'm' && !e.repeat) {
     $('btnMute')?.click();
