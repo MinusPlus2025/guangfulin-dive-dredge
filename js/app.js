@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=101';
+import { ActionEngine } from './engine.js?v=102';
 import { DredgeAudio } from './audio.js?v=100';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97';
 
@@ -522,6 +522,8 @@ function renderShipyard() {
   grid.innerHTML = '';
   const curBoat = engine.currentBoatDef();
   const curBoatName = isEn ? (BOAT_EN[curBoat.id]?.name || curBoat.name) : curBoat.name;
+  if ($('lblShipyardBoats')) $('lblShipyardBoats').textContent = isEn ? '⛵ Upgrade Vessels & Salvage Gear' : '⛵ 换购松江名船 & 捕捞神兵';
+  if ($('lblShipyardMarket')) $('lblShipyardMarket').textContent = isEn ? '📦 Cangcheng Specialty Market' : '📦 仓城特产行情';
   $('elShopSilver').textContent = isEn
     ? `Available Silver: ${engine.score} Ag (Vessel: ${curBoatName})`
     : `可用纹银：${engine.score} 两（当前船只：${curBoat.name}）`;
@@ -637,16 +639,18 @@ function renderPierDilemma() {
 }
 
 function rollMarketPrices() {
+  const isEn = getLang() === 'en';
+  const GOOD_EN = { cloth: 'Songjiang Indigo Cloth', ricewine: '10-Yr Huadiao Wine', paper: 'Yunjian Xuan Paper' };
   let hotName = '';
   for (const g of TRADE_GOODS) {
     const mult = 0.72 + Math.random() * 0.72; // 0.72x ~ 1.44x 波动
     g.price = Math.round((g.base * mult) / 10) * 10;
     g.trend = g.price >= g.base * 1.15 ? 1 : g.price <= g.base * 0.88 ? -1 : 0;
-    if (g.trend === 1) hotName = g.name;
+    if (g.trend === 1) hotName = isEn ? (GOOD_EN[g.id] || g.name) : g.name;
   }
   $('elMarketHint').textContent = hotName
-    ? `📈 今夜「${hotName}」暴涨，适合高价抛售！`
-    : '📉 今夜多款特产跌价，正是抄底囤货良机！';
+    ? (isEn ? `📈 ${hotName} surging tonight—great time to sell!` : `📈 今夜「${hotName}」暴涨，适合高价抛售！`)
+    : (isEn ? '📉 Prices dipped tonight—buy low & hold!' : '📉 今夜多款特产跌价，正是抄底囤货良机！');
 }
 
 function renderMarket() {

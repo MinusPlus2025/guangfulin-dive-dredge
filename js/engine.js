@@ -652,6 +652,25 @@ export class ActionEngine {
       caught: false,
     });
 
+    // v102 祥瑞「赤金四鳃鲤皇」奇遇鱼（中层巡游拖曳金尘，捕中立爆 680两 + 满氧 + 黄金狂潮！）
+    this.entities.push({
+      kind: 'fish',
+      relicId: 'perch',
+      name: '祥瑞赤金四鳃鲤皇',
+      isKing: true,
+      isLuckyCarp: true,
+      x: Math.random() > 0.5 ? 90 : W - 90,
+      y: wy + deep * 0.36,
+      radius: 26,
+      weight: 0.9,
+      value: 680,
+      color: '#ffe066',
+      vx: (Math.random() > 0.5 ? 1 : -1) * 145,
+      phase: 0,
+      stunned: 0,
+      caught: false,
+    });
+
     const fishCount = biome.fishCount + (this.weather?.extraKings || 0);
     for (let i = 0; i < fishCount; i++) {
       const isKing = i < biome.kingCount + this.build.extraKingFish + (this.weather?.extraKings || 0);
@@ -1375,7 +1394,33 @@ export class ActionEngine {
       this.museumMult *
       (boatDef.goldMult || 1.0) *
       (this.weather?.goldMult || 1.0);
-    const val = Math.round(item.value * mult);
+    let val = Math.round(item.value * mult);
+    // v102 祥瑞赤金四鳃鲤皇奇遇奖励 + 铁箍官匣 28% 欧皇双倍暴击！
+    if (item.isLuckyCarp) {
+      this.diver.o2 = this.diver.maxO2;
+      this.fever = true;
+      this.feverTimer = Math.max(this.feverTimer, 10);
+      this._spawnCoins(this.diver.x, this.diver.y, 18);
+      this.spawnShockwave(this.diver.x, this.diver.y, '#ffe066', 320);
+      this.spawnPopup(
+        this.diver.x,
+        this.diver.y - 68,
+        getLang() === 'en' ? `✨ LUCKY GOLDEN CARP! +${val} Ag · Full O₂ & Fever! ✨` : `✨ 祥瑞赤金鲤皇入篓！+${val}两 · 满氧 + 黄金狂潮！✨`,
+        '#ffe678',
+        22
+      );
+    } else if ((item.kind === 'chest' || item.kind === 'turtle') && Math.random() < 0.28) {
+      val *= 2;
+      this._spawnCoins(this.diver.x, this.diver.y, 14);
+      this.spawnShockwave(this.diver.x, this.diver.y, '#ffd966', 240);
+      this.spawnPopup(
+        this.diver.x,
+        this.diver.y - 64,
+        getLang() === 'en' ? `✨ LUCKY CRIT ×2! Double Ming Silver (+${val} Ag)! ✨` : `✨ 欧皇暴击 ×2！开出双倍明代官银（+${val}两）！✨`,
+        '#ffe678',
+        21
+      );
+    }
 
     if (item.kind === 'fish') {
       this._advanceBounty('fish');
@@ -4006,7 +4051,19 @@ export class ActionEngine {
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
-    // 鱼身鳞片随水流掠过的青银微光
+    // 鱼身鳞片随水流掠过的青银微光（v102 祥瑞赤金鲤皇周身散发鎏金圣光与飘落金尘！）
+    if (e.isLuckyCarp) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const lg = ctx.createRadialGradient(0, 0, 6, 0, 0, 44);
+      lg.addColorStop(0, 'rgba(255, 232, 128, 0.58)');
+      lg.addColorStop(1, 'rgba(255, 196, 56, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     const scaleShine = Math.max(0, Math.sin(this.time * 3.4 + e.phase * 1.7) - 0.65) / 0.35;
     if (scaleShine > 0.05) {
       ctx.globalCompositeOperation = 'lighter';
