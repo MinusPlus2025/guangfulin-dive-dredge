@@ -2890,7 +2890,27 @@ export class ActionEngine {
 
     // 撒网与鱼叉
     for (const n of this.nets) this._drawNet(ctx, n);
-    for (const h of this.hooks) this._drawHook(ctx, h);
+    for (const h of this.hooks) {
+      // v101 广富林磁光环肉鸽卡可视化：发射鱼叉吸附鱼/文物时连出鎏金磁力光丝！
+      if (this.build.magnetRadius > 0 && h.state === 'shoot') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 224, 134, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 5]);
+        for (const e of this.entities) {
+          if (e.caught || e.kind === 'timber' || e.kind === 'mine') continue;
+          if (Math.hypot(e.x - h.x, e.y - h.y) < this.build.magnetRadius) {
+            ctx.beginPath();
+            ctx.moveTo(h.x, h.y);
+            ctx.lineTo(e.x, e.y);
+            ctx.stroke();
+          }
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      this._drawHook(ctx, h);
+    }
 
     // 主角林川（仅在正式开局潜游后显示，保持开场主画面纯净电影构图！）
     if (this.running) this._drawDiver(ctx);
@@ -3047,6 +3067,17 @@ export class ActionEngine {
       fg.addColorStop(0, 'rgba(255, 206, 92, 0)');
       fg.addColorStop(1, `rgba(255, 196, 72, ${fa.toFixed(3)})`);
       ctx.fillStyle = fg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    // v101 Boss 狂暴二阶段全屏暗渊猩红脉动边框（魂类/黑帝斯式决战压迫感！）
+    if (this.running && this.boss && this.boss.phase2) {
+      const ba = 0.22 + Math.sin(this.time * 9.5) * 0.08;
+      ctx.save();
+      const bg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.34, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
+      bg.addColorStop(0, 'rgba(255, 42, 32, 0)');
+      bg.addColorStop(1, `rgba(220, 32, 26, ${ba.toFixed(3)})`);
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }

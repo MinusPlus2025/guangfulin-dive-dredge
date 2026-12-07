@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=100';
+import { ActionEngine } from './engine.js?v=101';
 import { DredgeAudio } from './audio.js?v=100';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97';
 
@@ -507,19 +507,36 @@ function renderNightFeast() {
 }
 
 function renderShipyard() {
+  const isEn = getLang() === 'en';
+  const BOAT_EN = {
+    wupeng: { name: 'Cangcheng Wupeng Boat', desc: 'Agile classic Songjiang awning skiff.' },
+    bronze_barge: { name: 'Ming Bronze Grain Barge', desc: '+15s Night Time · Value ×1.18 · Faster Reel' },
+    blue_sail: { name: 'Indigo Silk Flagship', desc: '+25s Night Time · Value ×1.35 · Ultimate Hull' },
+  };
+  const TOOL_EN = {
+    steel_net: { name: 'Wide Steel Cast Net', desc: 'Expands Q Cast Net radius & stun duration!' },
+    ming_winch: { name: 'Ming Gear Winch', desc: 'Faster harpoon fire & heavy-relic reel speed!' },
+    jade_compass: { name: 'Guangfulin Jade Compass', desc: 'Wider deep-sea lantern cone & +20% relic value!' },
+  };
   const grid = $('shipyardGrid');
   grid.innerHTML = '';
-  $('elShopSilver').textContent = `可用纹银：${engine.score} 两（当前船只：${engine.currentBoatDef().name}）`;
+  const curBoat = engine.currentBoatDef();
+  const curBoatName = isEn ? (BOAT_EN[curBoat.id]?.name || curBoat.name) : curBoat.name;
+  $('elShopSilver').textContent = isEn
+    ? `Available Silver: ${engine.score} Ag (Vessel: ${curBoatName})`
+    : `可用纹银：${engine.score} 两（当前船只：${curBoat.name}）`;
 
   // 1. 下一艘可升级的新船
   const nextBoat = BOATS.find((b) => b.cost > 0 && b.id !== engine.boatId && !(engine.boatId === 'blue_sail' && b.id === 'bronze_barge'));
   if (nextBoat) {
     const canBuy = engine.score >= nextBoat.cost;
+    const bName = isEn ? (BOAT_EN[nextBoat.id]?.name || nextBoat.name) : nextBoat.name;
+    const bDesc = isEn ? (BOAT_EN[nextBoat.id]?.desc || nextBoat.desc) : nextBoat.desc;
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
-      <div><h4>⛵ 换购：${nextBoat.name}</h4><p>${nextBoat.desc}</p></div>
-      <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? `购买新船（${nextBoat.cost} 两）` : `需 ${nextBoat.cost} 两纹银`}</button>
+      <div><h4>⛵ ${isEn ? 'Upgrade:' : '换购：'} ${bName}</h4><p>${bDesc}</p></div>
+      <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? (isEn ? `Buy Vessel (${nextBoat.cost} Ag)` : `购买新船（${nextBoat.cost} 两）`) : (isEn ? `Need ${nextBoat.cost} Ag` : `需 ${nextBoat.cost} 两纹银`)}</button>
     `;
     c.querySelector('button').addEventListener('click', () => {
       if (engine.score < nextBoat.cost) return;
@@ -537,11 +554,13 @@ function renderShipyard() {
   const availTools = TOOLS.filter((t) => !engine.ownedTools.has(t.id)).slice(0, nextBoat ? 2 : 3);
   for (const tool of availTools) {
     const canBuy = engine.score >= tool.cost;
+    const tName = isEn ? (TOOL_EN[tool.id]?.name || tool.name) : tool.name;
+    const tDesc = isEn ? (TOOL_EN[tool.id]?.desc || tool.desc) : tool.desc;
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
-      <div><h4>${tool.icon} ${tool.name}</h4><p>${tool.desc}</p></div>
-      <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? `购置工具（${tool.cost} 两）` : `需 ${tool.cost} 两纹银`}</button>
+      <div><h4>${tool.icon} ${tName}</h4><p>${tDesc}</p></div>
+      <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? (isEn ? `Buy Gear (${tool.cost} Ag)` : `购置工具（${tool.cost} 两）`) : (isEn ? `Need ${tool.cost} Ag` : `需 ${tool.cost} 两纹银`)}</button>
     `;
     c.querySelector('button').addEventListener('click', () => {
       if (engine.score < tool.cost) return;
