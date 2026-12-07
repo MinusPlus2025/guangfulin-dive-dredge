@@ -2194,6 +2194,17 @@ export class ActionEngine {
               this.hitStop = 0.03;
               this.hitSparks.push({ x: e.x, y: e.y, angle: h.angle, life: 0.22, maxLife: 0.22, color: h.charged || e.kind === 'relic' || e.kind === 'clue' ? '#ffe078' : '#8ef7ee', size: h.charged ? 52 : 34 });
               this.spawnSplash(e.x, e.y, 16, '#8ff7ee');
+              // v103 蓄力鱼叉重击水下物理推力波：微微推开周边游鱼并激起银鳞微粒！
+              if (h.charged) {
+                for (const nf of this.entities) {
+                  if (nf === e || nf.caught || nf.kind !== 'fish') continue;
+                  const nd = Math.hypot(nf.x - e.x, nf.y - e.y);
+                  if (nd < 170 && nd > 4) {
+                    nf.vx += ((nf.x - e.x) / nd) * 140;
+                    this.spawnSplash(nf.x, nf.y, 4, '#d8fbf8');
+                  }
+                }
+              }
               break;
             }
           }

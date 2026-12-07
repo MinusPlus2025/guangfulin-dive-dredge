@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
-import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=102';
+import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=103';
+import { ActionEngine } from './engine.js?v=103';
 import { DredgeAudio } from './audio.js?v=100';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97';
 
@@ -883,13 +883,16 @@ function handleNightEnd() {
   const nextWaterName = isEn ? (t('waters')[nextWaterIdx] || nextWater.name) : nextWater.name;
   const bestDef = lastNightBestRelic ? RELICS[lastNightBestRelic] : null;
   const bestName = bestDef ? (isEn ? (RELIC_NAMES_EN[lastNightBestRelic] || bestDef.name) : bestDef.name) : '';
+  const haulTxt = isEn
+    ? `Tonight +${engine.nightScore} Ag · Relics ${engine.museum.size}/6 · Clues ${engine.cluesFound.size}/4`
+    : `今夜收获 +${engine.nightScore}两 · 馆藏 ${engine.museum.size}/6 · 铁证 ${engine.cluesFound.size}/4`;
   $('elDraftKicker').textContent = bestDef
     ? (isEn
-        ? `✦ NIGHT ${engine.day} DOCKED · SALVAGED 「${bestName}」 · NEXT: ${nextWaterName.toUpperCase()} ✦`
-        : `✦ 第 ${engine.day} 夜重宝归舱「${bestName}」· 下一站：${nextWater.name} ✦`)
+        ? `✦ NIGHT ${engine.day} · SALVAGED 「${bestName}」 · ${haulTxt} ✦`
+        : `✦ 第 ${engine.day} 夜重宝「${bestName}」· ${haulTxt} ✦`)
     : (isEn
-        ? `✦ NIGHT ${engine.day} DOCKED · NEXT: ${nextWaterName.toUpperCase()} ✦`
-        : `✦ 第 ${engine.day} 夜归航 · 下一站：${nextWater.name} ✦`);
+        ? `✦ NIGHT ${engine.day} DOCKED · ${haulTxt} · NEXT: ${nextWaterName.toUpperCase()} ✦`
+        : `✦ 第 ${engine.day} 夜归航 · ${haulTxt} · 下一站：${nextWater.name} ✦`);
   const evBadge = $('hsEventBadge');
   if (evBadge) evBadge.textContent = isEn ? 'New Encounter !' : '今夜有新奇遇 !';
   rollMarketPrices();
@@ -1074,6 +1077,7 @@ function openMuseum() {
 }
 
 function showFinale() {
+  const isEn = getLang() === 'en';
   const s = engine.score;
   const ending = resolveTrueEnding({
     score: s,
@@ -1083,25 +1087,35 @@ function showFinale() {
     storyPath,
     boatName: boatCustomName,
     cluesCount: engine.cluesFound.size,
+    isEn,
   });
   $('elFinBoatTag').textContent = `✦ ${ending.code} · 「${boatCustomName}」 ✦`;
   $('elRank').textContent = ending.title;
   $('elFinPoem').textContent = ending.poem;
   $('elFinEpilogue').textContent = ending.epilogue;
-  $('elFinScore').textContent = `${s} 两`;
+  $('elFinScore').textContent = isEn ? `${s} Ag` : `${s} 两`;
   $('elFinMuseum').textContent = `${engine.museum.size} / 6`;
-  $('elFinCombo').textContent = `×${engine.maxCombo} · ${firstDiscoveries.size}项`;
+  $('elFinCombo').textContent = isEn
+    ? `×${engine.maxCombo} · Clues ${engine.cluesFound.size}/4`
+    : `×${engine.maxCombo} · 铁证 ${engine.cluesFound.size}/4`;
+  const finSpans = document.querySelectorAll('#finaleOverlay .finale-stats span');
+  if (finSpans.length >= 3) {
+    finSpans[0].textContent = isEn ? 'Total Silver' : '总计纹银';
+    finSpans[1].textContent = isEn ? 'Guangfulin Relics' : '广富林馆藏';
+    finSpans[2].textContent = isEn ? 'Max Combo / Clues' : '最高连击 / 旧案铁证';
+  }
+  if ($('btnCopyShare')) $('btnCopyShare').textContent = isEn ? '📋 Copy Share Card' : '📋 复制战绩晒单';
 
-  // 颁发松江传奇成就勋章
+  // 颁发松江传奇成就勋章（中英双语）
   const badges = [];
-  if (engine.boatId === 'blue_sail') badges.push('◈ 蓝印楼船船主');
-  if (engine.museum.size >= 4) badges.push('◈ 广富林镇馆宗师');
-  if (engine.bossKills >= 1) badges.push(`◈ 巨鲈王屠龙手 ×${engine.bossKills}`);
-  if (engine.cluesFound.size >= 3) badges.push(`◈ 云间大侦探 · 铁证 ${engine.cluesFound.size}/4`);
-  if (marketTrades >= 2) badges.push('◈ 仓城行市商圣');
-  if (firstDiscoveries.size >= 2) badges.push(`◈ 奇珍首次发现 ×${firstDiscoveries.size}`);
-  if (engine.maxCombo >= 5) badges.push('◈ 黄金狂潮大师');
-  if (badges.length === 0) badges.push('◈ 云间夜航初探');
+  if (engine.boatId === 'blue_sail') badges.push(isEn ? '◈ Indigo Flagship Captain' : '◈ 蓝印楼船船主');
+  if (engine.museum.size >= 4) badges.push(isEn ? '◈ Guangfulin Curator' : '◈ 广富林镇馆宗师');
+  if (engine.bossKills >= 1) badges.push(isEn ? `◈ Perch King Slayer ×${engine.bossKills}` : `◈ 巨鲈王屠龙手 ×${engine.bossKills}`);
+  if (engine.cluesFound.size >= 3) badges.push(isEn ? `◈ Master Detective ${engine.cluesFound.size}/4` : `◈ 云间大侦探 · 铁证 ${engine.cluesFound.size}/4`);
+  if (marketTrades >= 2) badges.push(isEn ? '◈ Cangcheng Trade Tycoon' : '◈ 仓城行市商圣');
+  if (firstDiscoveries.size >= 2) badges.push(isEn ? `◈ First Discoveries ×${firstDiscoveries.size}` : `◈ 奇珍首次发现 ×${firstDiscoveries.size}`);
+  if (engine.maxCombo >= 5) badges.push(isEn ? '◈ Golden Fever Master' : '◈ 黄金狂潮大师');
+  if (badges.length === 0) badges.push(isEn ? '◈ Songjiang Night Explorer' : '◈ 云间夜航初探');
   $('finaleBadges').innerHTML = badges.map((b) => `<span class="ach-badge">${b}</span>`).join('');
 
   // v92 本地荣誉殿堂持久化（记录历史最高纹银、最佳结局与通关次数，二周目主界面优雅展示）

@@ -205,41 +205,65 @@ export const ACTS = {
   },
 };
 
-export function resolveTrueEnding({ score, museumCount, bossKills, boatId, storyPath, boatName, cluesCount = 0 }) {
+export function resolveTrueEnding({ score, museumCount, bossKills, boatId, storyPath, boatName, cluesCount = 0, isEn = false }) {
   if (cluesCount >= 3 && (museumCount >= 2 || bossKills >= 1 || score >= 3600)) {
-    return {
-      code: 'SECRET TRUE ENDING S · 隐藏真结局',
-      title: '云间昭雪 · 松江守脉人',
-      poem: `「${boatName}」铁证如山洗沉冤，四千年广富林长明人间！`,
-      epilogue:
-        `你集齐了 ${cluesCount}/4 件十二年旧案水下铁证——从断刃救生铁索到顾清远走私账册，当众戳穿其勾结外商、害死祖父的惊天罪行！陈老馆长将全部国宝迎回广富林水下博物馆，沈伯与阿绣婆在大仓桥畔燃起百盏河灯，为祖父林远舟彻底昭雪！`,
-    };
+    return isEn
+      ? {
+          code: 'SECRET TRUE ENDING S · CASE SOLVED',
+          title: 'Guardian of Songjiang’s Root',
+          poem: `“${boatName}” cleared grandfather’s name—4,000 years of Guangfulin shine on!`,
+          epilogue: `With ${cluesCount}/4 ironclad underwater clues recovered—from the severed lifeline to Gu Qingyuan’s smuggling ledger—you exposed the conspiracy in full. Curator Chen welcomed every treasure home to Guangfulin Underwater Museum as a hundred lotus lanterns lit Dacang Bridge.`,
+        }
+      : {
+          code: 'SECRET TRUE ENDING S · 隐藏真结局',
+          title: '云间昭雪 · 松江守脉人',
+          poem: `「${boatName}」铁证如山洗沉冤，四千年广富林长明人间！`,
+          epilogue: `你集齐了 ${cluesCount}/4 件十二年旧案水下铁证——从断刃救生铁索到顾清远走私账册，当众戳穿其勾结外商、害死祖父的惊天罪行！陈老馆长将全部国宝迎回广富林水下博物馆，沈伯与阿绣婆在大仓桥畔燃起百盏河灯，为祖父林远舟彻底昭雪！`,
+        };
   }
   if (storyPath === 'guardian' && (museumCount >= 3 || bossKills >= 1 || score >= 4200)) {
-    return {
-      code: 'TRUE ENDING · 真结局 A',
-      title: '松江护宝宗师',
-      poem: `「${boatName}」破浪护国宝，四千年广富林文脉永传！`,
-      epilogue:
-        '你在佘山脚下截获顾清远的走私暗船，追回良渚神徽玉琮、广富林黑陶鼎与董其昌真迹，全部入藏广富林水下博物馆。老船匠沈伯在明代大仓桥畔为祖父正名立碑，松江文脉得以永续。',
-    };
+    return isEn
+      ? {
+          code: 'TRUE ENDING A · HERITAGE KEEPER',
+          title: 'Master Guardian of Guangfulin',
+          poem: `“${boatName}” braved the abyss to safeguard 4,000 years of Songjiang heritage!`,
+          epilogue: 'You intercepted Gu Qingyuan’s smuggling barge beneath Sheshan and returned the Liangzhu Jade Cong, black pottery ding, and Dong Qichang scroll to Guangfulin Museum. Old Shen raised a memorial stele by Dacang Bridge to honor your grandfather.',
+        }
+      : {
+          code: 'TRUE ENDING · 真结局 A',
+          title: '松江护宝宗师',
+          poem: `「${boatName}」破浪护国宝，四千年广富林文脉永传！`,
+          epilogue: '你在佘山脚下截获顾清远的走私暗船，追回良渚神徽玉琮、广富林黑陶鼎与董其昌真迹，全部入藏广富林水下博物馆。老船匠沈伯在明代大仓桥畔为祖父正名立碑，松江文脉得以永续。',
+        };
   }
   if (storyPath === 'tycoon' || boatId === 'blue_sail' || score >= 5200) {
-    return {
-      code: 'TRUE ENDING · 真结局 B',
-      title: '云间水路巨贾',
-      poem: `「${boatName}」蓝印高帆映华亭，仓城商贸名动江南！`,
-      epilogue:
-        '你凭借雄厚财力买断顾清远的全部黑市渠道，迫使其束手就擒，并与苏晚晴联手复兴仓城水次西仓商贸与四鳃鲈雅宴。蓝印锦帆楼船自此成为松江水乡最传奇的风景。',
-    };
+    return isEn
+      ? {
+          code: 'TRUE ENDING B · RIVER MAGNATE',
+          title: 'Grand Merchant of Yunjian',
+          poem: `“${boatName}” flies Songjiang’s indigo sails across the thriving canals of Cangcheng!`,
+          epilogue: 'You bought out Gu Qingyuan’s entire black-market network, forcing his surrender, and partnered with Su Wanqing to revive Cangcheng’s historic wharves and Four-Gilled Perch banquets.',
+        }
+      : {
+          code: 'TRUE ENDING · 真结局 B',
+          title: '云间水路巨贾',
+          poem: `「${boatName}」蓝印高帆映华亭，仓城商贸名动江南！`,
+          epilogue: '你凭借雄厚财力买断顾清远的全部黑市渠道，迫使其束手就擒，并与苏晚晴联手复兴仓城水次西仓商贸与四鳃鲈雅宴。蓝印锦帆楼船自此成为松江水乡最传奇的风景。',
+        };
   }
-  return {
-    code: 'ENDING C · 迷雾未散',
-    title: '仓城夜渡传人',
-    poem: `「${boatName}」初破大仓烟雨夜，松江旧案待重探！`,
-    epilogue:
-      '你成功抢救出多件松江珍宝并平安归航，但顾清远借夜雾弃船潜逃，仍带走了半卷古图。仓城大仓桥的灯火依旧长明——整备好蓝印楼船与精钢巨网，再启航彻底了结这桩松江旧案吧！',
-  };
+  return isEn
+    ? {
+        code: 'ENDING C · MISTS REMAIN',
+        title: 'Night Ferry Heir of Cangcheng',
+        poem: `“${boatName}” pierced the autumn mist—yet deeper secrets still sleep below!`,
+        epilogue: 'You salvaged prized Songjiang relics and returned safely, though Gu Qingyuan slipped away into the fog with half a chart. Upgrade to the Indigo Flagship and gather 3+ case clues on your next run to solve the 12-year mystery!',
+      }
+    : {
+        code: 'ENDING C · 迷雾未散',
+        title: '仓城夜渡传人',
+        poem: `「${boatName}」初破大仓烟雨夜，松江旧案待重探！`,
+        epilogue: '你成功抢救出多件松江珍宝并平安归航，但顾清远借夜雾弃船潜逃，仍带走了半卷古图。仓城大仓桥的灯火依旧长明——整备好蓝印楼船与精钢巨网，再启航彻底了结这桩松江旧案吧！',
+      };
 }
 
 
