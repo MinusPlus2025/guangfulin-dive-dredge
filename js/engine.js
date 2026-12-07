@@ -902,6 +902,10 @@ export class ActionEngine {
     if (this.build.dashO2Heal) {
       this.diver.o2 = Math.min(this.diver.maxO2, this.diver.o2 + this.build.dashO2Heal);
     }
+    // v100 冲刺破水空化环爆发 + 水下破浪喷流音效！
+    this.audio.playDashSplash?.();
+    this.spawnShockwave(this.diver.x, this.diver.y, 'rgba(130, 252, 240, 0.85)', 86);
+    this.spawnSplash(this.diver.x, this.diver.y, 12, '#a8faf2');
     this.diver.invuln = 0.36;
     this.diver.o2 = Math.max(4, this.diver.o2 - 4);
     this.audio.playSonar();
@@ -1997,11 +2001,21 @@ export class ActionEngine {
       }
     }
 
-    // 蓄力条推进 + v85 满格青铜剑鸣提示
+    // 蓄力条推进 + v85 满格青铜剑鸣提示（v100 第 3 夜广富林古玉地脉内蓄力加速 ×1.6 + 缓回氧气！）
+    let inJadeLeyline = false;
+    if (this.waterIdx === 2 && this.running) {
+      const lx = this.w * 0.5;
+      const lyTop = this.waterY + (this.worldH - this.waterY) * 0.52;
+      if (Math.abs(d.x - lx) < 95 && d.y >= lyTop) {
+        inJadeLeyline = true;
+        d.o2 = Math.min(d.maxO2, d.o2 + 12 * rawDt);
+      }
+    }
     if (this.jadeSonarCd > 0) this.jadeSonarCd = Math.max(0, this.jadeSonarCd - rawDt);
     if (this.jadeSonarTimer > 0) this.jadeSonarTimer = Math.max(0, this.jadeSonarTimer - rawDt);
     if (this.charging) {
-      this.charge = Math.min(1, this.charge + rawDt / 0.42);
+      const chargeSpeed = inJadeLeyline ? 1.6 : 1.0;
+      this.charge = Math.min(1, this.charge + (rawDt * chargeSpeed) / 0.42);
       if (this.charge >= 0.72 && !this.chargeReadyPlayed) {
         this.chargeReadyPlayed = true;
         this.audio.playChargeReady?.();
@@ -2730,6 +2744,26 @@ export class ActionEngine {
         ctx.quadraticCurveTo(rx + 42 * flowDir, ry + Math.sin(this.time * 4 + i) * 7, rx + 84 * flowDir, ry);
         ctx.stroke();
       }
+      ctx.restore();
+    }
+    // v100 第 3 夜「广富林沉城」四千年古玉地脉共鸣柱（26m–48m 缓回氧气 + 鱼叉蓄力加速 ×1.6！）
+    if (this.waterIdx === 2 && this.running) {
+      const lx = W * 0.5;
+      const lyTop = wy + (this.worldH - wy) * 0.52;
+      const lyBot = this.worldH;
+      const pulse = 0.14 + Math.sin(this.time * 2.6) * 0.05;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const lg = ctx.createLinearGradient(lx - 95, 0, lx + 95, 0);
+      lg.addColorStop(0, 'rgba(114, 255, 232, 0)');
+      lg.addColorStop(0.5, `rgba(114, 255, 232, ${pulse.toFixed(3)})`);
+      lg.addColorStop(1, 'rgba(114, 255, 232, 0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx - 95, lyTop, 190, lyBot - lyTop);
+      ctx.fillStyle = 'rgba(150, 255, 240, 0.72)';
+      ctx.font = 'bold 11px "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(getLang() === 'en' ? '✦ Ancient Jade Leyline (Fast Charge · +O₂) ✦' : '✦ 广富林古玉地脉（蓄力加速 · 缓回氧气）✦', lx, lyTop + 20);
       ctx.restore();
     }
     // v90 第 4 夜「佘山星潭」顾清远走私暗船水下猩红探照灯束

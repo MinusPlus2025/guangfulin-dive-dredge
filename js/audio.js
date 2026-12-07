@@ -783,4 +783,27 @@ export class DredgeAudio {
       osc.stop(now + 0.44);
     });
   }
+
+  // v100 无敌冲刺水下破浪喷流音效（滤波水声扫频 + 气泡低频推力！）
+  playDashSplash() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const len = Math.floor(this.ctx.sampleRate * 0.24);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.42));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1100, now);
+    bp.frequency.exponentialRampToValueAtTime(280, now + 0.22);
+    bp.Q.value = 1.6;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.32, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    src.connect(bp); bp.connect(g); g.connect(this.sfxBus);
+    src.start(now);
+  }
 }

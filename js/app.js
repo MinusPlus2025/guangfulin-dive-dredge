@@ -1,8 +1,8 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=89';
-import { ActionEngine } from './engine.js?v=99';
-import { DredgeAudio } from './audio.js?v=88';
+import { ActionEngine } from './engine.js?v=100';
+import { DredgeAudio } from './audio.js?v=100';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97';
 
 const $ = (id) => document.getElementById(id);
@@ -631,25 +631,28 @@ function rollMarketPrices() {
 }
 
 function renderMarket() {
+  const isEn = getLang() === 'en';
+  const GOOD_EN = { cloth: 'Songjiang Indigo Cloth', ricewine: '10-Yr Huadiao Wine', paper: 'Yunjian Xuan Paper' };
   const grid = $('marketGrid');
   grid.innerHTML = '';
   for (const g of TRADE_GOODS) {
+    const gName = isEn ? (GOOD_EN[g.id] || g.name) : g.name;
     const tag =
       g.trend === 1
-        ? '<span class="market-price-up">↑ 暴涨</span>'
+        ? `<span class="market-price-up">${isEn ? '↑ Surge' : '↑ 暴涨'}</span>`
         : g.trend === -1
-          ? '<span class="market-price-down">↓ 跌价抄底</span>'
-          : '<span>— 平稳</span>';
+          ? `<span class="market-price-down">${isEn ? '↓ Dip Buy' : '↓ 跌价抄底'}</span>`
+          : `<span>${isEn ? '— Steady' : '— 平稳'}</span>`;
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
       <div>
-        <h4>${g.name} · ${g.price}两 ${tag}</h4>
-        <p>基准 ${g.base}两 · 当前持仓：<strong>${g.qty}</strong> 件</p>
+        <h4>${gName} · ${g.price}${isEn ? ' Ag' : '两'} ${tag}</h4>
+        <p>${isEn ? `Base ${g.base} Ag · Owned: <strong>${g.qty}</strong>` : `基准 ${g.base}两 · 当前持仓：<strong>${g.qty}</strong> 件`}</p>
       </div>
       <div class="trade-row">
-        <button class="feast-btn btn-buy" type="button" ${engine.score < g.price ? 'disabled' : ''}>买入</button>
-        <button class="feast-btn btn-sell" type="button" ${g.qty <= 0 ? 'disabled' : ''}>卖出</button>
+        <button class="feast-btn btn-buy" type="button" ${engine.score < g.price ? 'disabled' : ''}>${isEn ? 'Buy' : '买入'}</button>
+        <button class="feast-btn btn-sell" type="button" ${g.qty <= 0 ? 'disabled' : ''}>${isEn ? 'Sell' : '卖出'}</button>
       </div>
     `;
     c.querySelector('.btn-buy').addEventListener('click', () => {
@@ -1175,6 +1178,17 @@ function startGame() {
 $('btnStart').addEventListener('click', startGame);
 $('btnReplay').addEventListener('click', startGame);
 $('btnPoster').addEventListener('click', exportPoster);
+$('btnCopyShare')?.addEventListener('click', async () => {
+  const rank = $('elRank')?.textContent || '松江夜渡传人';
+  const txt = `🏮 我驾驶「${boatCustomName}」在《广富林·沉光捕捞》达成【${rank}】！四夜收获 ${engine.score} 两纹银 · 馆藏 ${engine.museum.size}/6 · 旧案铁证 ${engine.cluesFound.size}/4 · 最高连击 ×${engine.maxCombo}！点击即玩松江水下四千年沉城 👉 https://minusplus2025.github.io/guangfulin-dive-dredge/`;
+  try {
+    await navigator.clipboard.writeText(txt);
+    $('btnCopyShare').textContent = getLang() === 'en' ? '✓ Copied! Share Now' : '✓ 已复制战绩，快去晒单！';
+    setTimeout(() => { $('btnCopyShare').textContent = getLang() === 'en' ? '📋 Copy Share Card' : '📋 复制战绩晒单'; }, 2600);
+  } catch {
+    $('btnCopyShare').textContent = '✓ 已生成战绩';
+  }
+});
 $('btnJournal').addEventListener('click', openJournal);
 $('btnCloseJournal').addEventListener('click', () => {
   $('journalOverlay').classList.add('hidden');
