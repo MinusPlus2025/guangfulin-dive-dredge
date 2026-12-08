@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
-import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89&rev=a8575398c0';
+import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89&rev=046000b1ee';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding, getAct1OpeningLine, getAct2OpeningLine, MIRROR_CLUE_CALLOUT } from './story.js?v=105&rev=a475d7462d';
-import { ActionEngine } from './engine.js?v=105&rev=865c66a5ac';
+import { ActionEngine } from './engine.js?v=105&rev=87ebb413a5';
 import { DredgeAudio } from './audio.js?v=105&rev=08c52c9b2c';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, SCENE_HISTORY_EN, GUIDE_ZH, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97&rev=dfee82633d';
 
@@ -1107,26 +1107,30 @@ function openJournal() {
   const quests = isEn
     ? [
         { day: 1, title: 'Act I · Survey Dacang Bridge', desc: 'Look for the mark on the bronze mirror, then bring the lifeline to Shen to chart a route through Xiuye.' },
-        { day: 2, title: 'Act II · Truth of Xiuye Rapids', desc: 'Investigate the severed lifeline from 12 years ago & choose your path.' },
-        { day: 3, title: 'Act III · Expose Smuggling in Guangfulin', desc: 'Join Curator Chen to thwart Gu Qingyuan’s forged export permits.' },
-        { day: 4, title: 'Act IV · Final Intercept at Sheshan', desc: 'Stop the smuggling barge beneath Fangta Pagoda & reclaim the relics.' },
+        { day: 2, title: 'Act II · Truth of Xiuye Rapids', desc: 'Search Xiuye for the jade rubbing your grandfather took below the surface.' },
+        { day: 3, title: 'Act III · Guangfulin Ruins', desc: 'Help Curator Chen recover evidence about the disputed loan permit.' },
+        { day: 4, title: 'Act IV · Sheshan Star Abyss', desc: 'Search the waters near the barge for its ledger.' },
       ]
     : [
         { day: 1, title: '第一幕 · 勘察大仓桥', desc: '看清唐代铜镜背后的暗记，把断索带回船交给沈伯，就能从石脊进入秀野深潭。' },
-        { day: 2, title: '第二幕 · 查明秀野断缆真相', desc: '揭开十二年前暴雨夜救生缆被割断的旧案，抉择护宝或商道。' },
-        { day: 3, title: '第三幕 · 广富林反目护宝', desc: '携手陈老馆长当面戳穿顾清远伪造海外借展批文的走私阴谋。' },
-        { day: 4, title: '第四幕 · 佘山方塔终局截船', desc: '在北宋方塔与西佘山天文台水域拦下走私暗船，守护四千年文脉。' },
+        { day: 2, title: '第二幕 · 查明秀野断缆真相', desc: '到秀野深潭寻找祖父带下水的油纸玉琮拓本。' },
+        { day: 3, title: '第三幕 · 广富林沉城', desc: '帮陈老馆长带回水下证物，查清借展批文的来路。' },
+        { day: 4, title: '第四幕 · 佘山星潭', desc: '在暗船附近的水域寻找账册。' },
       ];
   const qBox = $('journalQuests');
   qBox.innerHTML = '';
   for (const q of quests) {
-    const missedLifeline = q.day === 1 && engine.day > 1 && !engine.cluesFound.has('clue_rope');
-    const cls = missedLifeline ? '' : engine.day > q.day ? 'done' : engine.day === q.day ? 'active' : '';
-    const tag = missedLifeline ? (isEn ? 'Lifeline unrecovered' : '断索未交回')
-      : engine.day > q.day ? (isEn ? 'Complete' : '已完成') : engine.day === q.day ? (isEn ? 'In progress' : '进行中') : (isEn ? 'Locked' : '待解锁');
+    const evidence = CASE_CLUES.find((clue) => clue.waterIdx === q.day - 1);
+    const recovered = engine.cluesFound.has(evidence?.id);
+    const current = q.day === engine.day;
+    const upcoming = q.day > engine.day;
+    const cls = recovered ? 'done' : current ? 'active' : '';
+    const tag = recovered ? (isEn ? 'Evidence recovered' : '证物已取回')
+      : current ? (isEn ? 'In progress' : '进行中')
+      : upcoming ? (isEn ? 'Locked' : '待解锁') : (isEn ? 'Evidence unrecovered' : '证物未取回');
     const div = document.createElement('div');
     div.className = `quest-item ${cls}`;
-    div.innerHTML = `<strong>${q.title}</strong><span class="quest-status">${tag}</span><p>${q.desc}</p>`;
+    div.innerHTML = `<strong>${q.title}</strong><span class="quest-status">${tag}</span>${upcoming ? '' : `<p>${q.desc}</p>`}`;
     qBox.appendChild(div);
   }
   // v89 在手札主线栏下方追加「🔍 十二年旧案水下证物档案 (0/4)」
@@ -1138,15 +1142,22 @@ function openJournal() {
   qBox.appendChild(clueHead);
   for (const c of CASE_CLUES) {
     const got = engine.cluesFound.has(c.id);
+    const clueDay = c.waterIdx + 1;
+    const upcoming = clueDay > engine.day && !got;
     const div = document.createElement('div');
     div.className = `quest-item ${got ? 'done' : ''}`;
     const evidenceTag = isEn ? c.tagEn : c.tag;
     const dossier = isEn ? c.dossierEn : c.dossier;
-    const hiddenHint = isEn ? 'Use Jade Sonar (F) to locate the evidence underwater.' : '用青玉声呐（F）定位水下证物。';
-    div.innerHTML = `<strong>${got ? '✓ ' : ''}${isEn ? c.nameEn : c.name}</strong><span class="quest-status">${evidenceTag}</span>`;
-    const note = document.createElement('p');
-    renderReadingCopy(note, got ? dossier : hiddenHint);
-    div.appendChild(note);
+    const name = upcoming ? (isEn ? 'Undiscovered evidence' : '待查证物') : (isEn ? c.nameEn : c.name);
+    div.innerHTML = `<strong>${got ? '✓ ' : ''}${name}</strong><span class="quest-status">${evidenceTag}</span>`;
+    if (!upcoming) {
+      const hint = clueDay < engine.day
+        ? (isEn ? 'Left behind when you departed these waters.' : '归航时未取回，本局已离开该水域。')
+        : (isEn ? 'Use Jade Sonar (F) to locate the evidence underwater.' : '用青玉声呐（F）定位水下证物。');
+      const note = document.createElement('p');
+      renderReadingCopy(note, got ? dossier : hint);
+      div.appendChild(note);
+    }
     qBox.appendChild(div);
   }
 
@@ -1159,8 +1170,8 @@ function openJournal() {
     { id: 'chenlao', relZh: '1958 考古老领队 · 护宝泰斗', relEn: '1958 Lead Archaeologist · Mentor', stZh: '护脉同道', stEn: 'Heritage Ally', hostile: false },
     {
       id: 'guqingyuan',
-      relZh: betrayed ? '走私幕后黑手 · 十二年断缆真凶' : '广富林古玩考据学者（行踪可疑）',
-      relEn: betrayed ? 'Smuggling Mastermind · True Culprit' : 'Antiquities Scholar (Suspicious)',
+      relZh: betrayed ? '暗船货主 · 断索案嫌疑人' : '广富林古玩考据学者（行踪可疑）',
+      relEn: betrayed ? 'Barge Owner · Lifeline Case Suspect' : 'Antiquities Scholar (Suspicious)',
       stZh: betrayed ? '彻底反目' : '身份成谜',
       stEn: betrayed ? 'Hostile Rival' : 'Mysterious',
       hostile: betrayed,

@@ -270,8 +270,8 @@ export const TOOLS = [
     nameEn: 'Ming Water Compass',
     icon: '🧭',
     cost: 950,
-    desc: '「凝神慢镜」冷却从 8 秒缩短至 4 秒。',
-    descEn: 'Cuts Focus cooldown from 8 seconds to 4.',
+    desc: '「凝神慢镜」结束后，恢复时间减半。',
+    descEn: 'Halves the recovery time after Focus ends.',
     apply: (b) => { b.skillCdMul *= 0.5; },
   },
 ];

@@ -5,7 +5,7 @@
 // - Q 键：抛出江南撒网群捕四鳃鲈与补氧荷花河灯；E 键：凝神慢镜精准狙击弱点
 // - 戴夫式氧气 & 渔篓撤离循环：深水打捞装满渔篓，游回水面乌篷船瞬间倾泻变现 + 补满氧气！
 
-import { WATERS, RELICS, BOATS } from './roguelike.js?v=89&rev=a8575398c0';
+import { WATERS, RELICS, BOATS } from './roguelike.js?v=89&rev=046000b1ee';
 import { CASE_CLUES } from './story.js?v=105&rev=a475d7462d';
 import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97&rev=dfee82633d';
 
@@ -1313,14 +1313,16 @@ export class ActionEngine {
   triggerSonarSkill() {
     if (!this.running || this.skillCd > 0) return;
     this.audio.unlock();
-    this.skillCd = this.skillMaxCd * this.build.skillCdMul;
-    this.bulletTime = 4.2;
+    const duration = 4.2;
+    const recovery = this.skillMaxCd - duration;
+    this.skillCd = duration + recovery * this.build.skillCdMul;
+    this.bulletTime = duration;
     this.shake = 7;
     this.spawnShockwave(this.diver.x, this.diver.y, '#72fff0', 360);
     this.spawnPopup(this.diver.x, this.diver.y - 54, '✦ 凝神慢镜！水下时间骤慢 ✦', '#80ffef', 22);
     for (const e of this.entities) {
       if (e.kind === 'fish' && !e.caught && Math.hypot(e.x - this.diver.x, e.y - this.diver.y) < 420) {
-        e.stunned = 4.2;
+        e.stunned = duration;
       }
     }
     this._emitHud();
