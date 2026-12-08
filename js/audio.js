@@ -1,7 +1,6 @@
 // 水声、夜市与操作反馈构成底层声景。作曲只用于入水、交战和船歌段落。
 
 const CUE_URLS = {
-  act1: './assets/audio/bgm_act1_cangcheng.mp3?v=86',
   act2: './assets/audio/bgm_act2_xiuye.mp3?v=87',
   act3: './assets/audio/bgm_act3_guangfulin.mp3?v=75',
   act4: './assets/audio/bgm_act4_sheshan.mp3?v=75',
@@ -35,12 +34,15 @@ const VO_URLS = {
 const MASTER_LEVEL = 0.84;
 const VOICE_START_WINDOW_MS = 1000;
 const DIVE_INTRO_START_WINDOW_MS = 1600;
+// 按各幕实际入水播放的前九秒做响度校准。
+const DIVE_INTRO_LEVEL = { act1: 0.40, act2: 0.30, act3: 0.42, act4: 0.37 };
 
 export class DredgeAudio {
   constructor() {
     this.ctx = null;
     this.master = null;
     this.masterFilter = null;
+    this.worldGain = null;
     this.musicBus = null;
     this.musicWarmFilter = null;
     this.sfxBus = null;
@@ -63,6 +65,8 @@ export class DredgeAudio {
     this.loadingPromises = new Map();
     this.voSource = null;
     this.voiceRevision = 0;
+    this.warningUntil = 0;
+    this.warningLevel = 1;
     this.natureTimer = null;
 
     this.currentSource = null;
@@ -82,6 +86,7 @@ export class DredgeAudio {
       this.masterFilter = this.ctx.createBiquadFilter();
       this.masterFilter.type = 'lowpass';
       this.masterFilter.frequency.value = 16000;
+      this.worldGain = this.ctx.createGain();
 
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted || this.pageHidden ? 0 : MASTER_LEVEL;
@@ -108,7 +113,8 @@ export class DredgeAudio {
       this.musicBus.connect(this.musicWarmFilter);
       this.musicWarmFilter.connect(this.masterFilter);
       this.sfxBus.connect(this.masterFilter);
-      this.masterFilter.connect(this.compressor);
+      this.masterFilter.connect(this.worldGain);
+      this.worldGain.connect(this.compressor);
       this.compressor.connect(this.master);
       this.master.connect(this.ctx.destination);
 
@@ -195,7 +201,9 @@ export class DredgeAudio {
     this.sceneRevision += 1;
     this.cueRevision += 1;
     this._stopCurrentCue(0.45);
+    this.warningUntil = 0;
     this.stopVoice();
+    this._updateForegroundMix();
     this.bossMusicActive = false;
     this.state = { boss: false, fever: false, bulletTime: false, depth: 0 };
     if (this.ctx && this.waterFilter && this.waterGain) {
@@ -208,7 +216,7 @@ export class DredgeAudio {
     }
     if (this.started && this.ctx) {
       this._updateAmbienceMix();
-      if (/^act[1-4]$/.test(this.mode)) this._requestCue(this.mode, 9, false, 0.40);
+      if (DIVE_INTRO_LEVEL[this.mode]) this._requestCue(this.mode, 9, false, DIVE_INTRO_LEVEL[this.mode]);
     }
   }
 
@@ -237,11 +245,14 @@ export class DredgeAudio {
   }
 
   async _requestCue(cueKey, seconds, loop, volume) {
-    if (!this.ctx || !CUE_URLS[cueKey]) return false;
+    // 第一幕的入水片段与船歌共享原声，乐句仍各自计时。
+    const sourceKey = cueKey === 'act1' ? 'boatsong' : cueKey;
+    const url = CUE_URLS[sourceKey];
+    if (!this.ctx || !url) return false;
     const request = ++this.cueRevision;
     const requestedAt = performance.now();
-    const buffer = this.bgmBuffers.get(cueKey) ||
-      await this._loadBuffer(`bgm:${cueKey}`, CUE_URLS[cueKey], this.bgmBuffers, cueKey);
+    const buffer = this.bgmBuffers.get(sourceKey) ||
+      await this._loadBuffer(`bgm:${sourceKey}`, url, this.bgmBuffers, sourceKey);
     if (!buffer || request !== this.cueRevision) return false;
     if (cueKey === 'boatsong') {
       if (this.ctx.state !== 'running') return false;
@@ -429,15 +440,19 @@ export class DredgeAudio {
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const g = this.ctx.createGain();
-    g.gain.value = vol;
+    g.gain.value = vol * 1.55;
     src.connect(g);
-    g.connect(this.sfxBus);
-    src.start();
+    g.connect(this.compressor);
     this.voSource = src;
+    this._updateForegroundMix();
+    src.start();
     src.onended = () => {
       src.disconnect();
       g.disconnect();
-      if (this.voSource === src) this.voSource = null;
+      if (this.voSource === src) {
+        this.voSource = null;
+        this._updateForegroundMix();
+      }
     };
   }
 
@@ -446,6 +461,30 @@ export class DredgeAudio {
     if (!this.voSource) return;
     try { this.voSource.stop(); } catch (_) {}
     this.voSource = null;
+    this._updateForegroundMix();
+  }
+
+  _duckForWarning(seconds, level) {
+    const now = this.ctx.currentTime;
+    this.warningLevel = now < this.warningUntil ? Math.min(this.warningLevel, level) : level;
+    this.warningUntil = Math.max(this.warningUntil, now + seconds);
+    this._updateForegroundMix();
+  }
+
+  _updateForegroundMix() {
+    if (!this.worldGain) return;
+    const now = this.ctx.currentTime;
+    const gain = this.worldGain.gain;
+    if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(now);
+    else {
+      const current = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(current, now);
+    }
+    const warning = this.warningUntil > now;
+    const level = this.voSource ? 0.46 : warning ? this.warningLevel : 1;
+    gain.setTargetAtTime(level, now, level < 1 ? 0.025 : 0.12);
+    if (warning && !this.voSource) gain.setTargetAtTime(1, this.warningUntil, 0.12);
   }
 
   async playBoatSong({ full = false } = {}) {
@@ -510,7 +549,7 @@ export class DredgeAudio {
     if (!this.ctx || this.muted) return;
     if (kind === 'betrayal') {
       this._stopCurrentCue(0.3);
-      this._playSfxBuffer('gong', 0.96, 0.8);
+      this._playSfxBuffer('gong', 0.52, 0.8);
     } else if (kind === 'guardian') {
       this._playSfxBuffer('relic', 0.88, 1.0);
     } else if (kind === 'tycoon') {
@@ -619,7 +658,23 @@ export class DredgeAudio {
 
   playSynergy() {
     if (!this.ctx || this.muted) return;
-    this._playSfxBuffer('gong', 0.88, 0.95 + Math.random() * 0.08);
+    const now = this.ctx.currentTime;
+    // A short confirmation leaves the longer gong identifiable as a world event.
+    [392, 523.25].forEach((freq, idx) => {
+      const t = now + idx * 0.075;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.095 - idx * 0.022, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.19);
+      osc.connect(g);
+      g.connect(this.sfxBus);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
+      osc.start(t);
+      osc.stop(t + 0.2);
+    });
   }
 
   playGong() {
@@ -719,7 +774,8 @@ export class DredgeAudio {
   playLowO2Heartbeat() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
-    const thump = (t, f0, f1, peak) => {
+    this._duckForWarning(0.40, 0.72);
+    const pulse = (t, f0, f1, peak) => {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = 'sine';
@@ -728,11 +784,14 @@ export class DredgeAudio {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(peak, t + 0.025);
       g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
-      osc.connect(g); g.connect(this.sfxBus);
+      osc.connect(g); g.connect(this.compressor);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
       osc.start(t); osc.stop(t + 0.2);
     };
-    thump(now, 64, 38, 0.24);
-    thump(now + 0.18, 54, 32, 0.17);
+    pulse(now, 64, 38, 0.20);
+    pulse(now, 244, 144, 0.085);
+    pulse(now + 0.18, 54, 32, 0.14);
+    pulse(now + 0.18, 205, 122, 0.059);
   }
 
   // v85 蓄力满格青铜剑鸣（清越泛音，听感一秒确认破甲就绪）
@@ -765,6 +824,7 @@ export class DredgeAudio {
   playBossTelegraph() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
+    this._duckForWarning(0.60, 0.56);
     const osc = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -780,7 +840,8 @@ export class DredgeAudio {
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(0.28, now + 0.06);
     g.gain.exponentialRampToValueAtTime(0.0008, now + 0.6);
-    osc.connect(lp); osc2.connect(lp); lp.connect(g); g.connect(this.sfxBus);
+    osc.connect(lp); osc2.connect(lp); lp.connect(g); g.connect(this.compressor);
+    osc.onended = () => { osc.disconnect(); osc2.disconnect(); lp.disconnect(); g.disconnect(); };
     osc.start(now); osc2.start(now);
     osc.stop(now + 0.62); osc2.stop(now + 0.62);
   }
@@ -807,7 +868,7 @@ export class DredgeAudio {
 
   // v88 中国五声音阶连击玉磬（宫商角徵羽逐级攀升，营造《黑帝斯》式心流正反馈！）
   playComboChime(combo = 1) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || combo < 2) return;
     const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
     const idx = Math.min(scale.length - 1, Math.max(0, combo - 1));
     const baseFreq = scale[idx];

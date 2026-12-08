@@ -344,7 +344,7 @@ button, input { font-family: inherit; }
   border: 1px solid var(--brass-dim); border-radius: 10px; padding: 20px 24px;
 }
 .vn-portrait-wrap {
-  width: 132px; height: 132px; flex-shrink: 0; border-radius: 5px; overflow: hidden;
+  width: 132px; height: 132px; flex-shrink: 0; border-radius: 9px; overflow: hidden;
   border: 1px solid var(--brass-dim);
 }
 .vn-portrait-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -387,11 +387,11 @@ button, input { font-family: inherit; }
   width: min(390px, calc(100% - 32px));
   display: flex; align-items: center; gap: 11px; pointer-events: none;
   background: var(--surface);
-  border: 1px solid var(--brass-dim); border-radius: 7px; padding: 9px 12px;
+  border: 1px solid var(--brass-dim); border-radius: 12px; padding: 9px 12px;
 }
 .live-callout img {
-  width: 52px; height: 52px; border-radius: 4px; object-fit: cover; flex-shrink: 0;
-  border: 1px solid var(--line);
+  width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  border: 1px solid var(--brass);
 }
 .lc-head { display: flex; align-items: baseline; gap: 2px 8px; margin-bottom: 3px; flex-wrap: wrap; }
 .lc-head strong { font-family: var(--song-font); font-size: 15px; color: var(--paper); }
@@ -1326,25 +1326,57 @@ img.dock-relic-preview { padding: 10px; }
 }
 
 .cinema-cast {
-  margin-bottom: 19px;
-  padding: 9px 12px;
-  border-block: 1px solid var(--line);
-  background: rgba(7, 20, 23, 0.64);
-  width: min(680px, 100%);
+  width: min(630px, 100%);
+  max-width: none;
+  margin: 0 0 22px;
+  padding: 15px 17px 13px;
+  list-style: none;
+  border: 1px solid rgba(171, 151, 111, 0.35);
+  border-radius: 16px;
+  background: linear-gradient(162deg, rgba(26, 46, 43, 0.91), rgba(12, 24, 24, 0.87));
+  box-shadow: inset 0 1px 0 rgba(246, 232, 186, 0.11), 0 12px 28px rgba(2, 11, 13, 0.35);
 }
 
 .cinema-cast .cast-mini {
+  min-width: 0;
   background: transparent;
   border: none;
-  padding: 3px 6px;
+  padding: 0;
 }
 
-.cinema-cast .cast-mini img { border: 1px solid var(--brass-dim); border-radius: 4px; }
-.cinema-cast .cast-mini span {
+.cinema-cast .cast-mini img {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 7px;
+  border: 2px solid #927450;
+  border-block-start-color: #d7b687;
+  border-block-end-color: #60482f;
+  border-radius: 50%;
+  object-position: var(--cast-focus, 50% 35%);
+  background: #15282a;
+  box-shadow: 0 0 0 1px #191e19, 0 4px 8px rgba(5, 12, 12, 0.66);
+}
+
+.cinema-cast .cast-mini:nth-child(1) { --cast-focus: 53% 33%; }
+.cinema-cast .cast-mini:nth-child(3) { --cast-focus: 47% 34%; }
+
+.cast-caption {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  text-wrap: balance;
+}
+
+.cast-caption strong {
+  font: 700 17px / 1.32 var(--song-font);
+  color: var(--paper);
+}
+
+.cinema-cast .cast-caption span {
   font-size: 12px;
   line-height: 1.45;
   color: var(--muted);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .cinema-start-bar {
@@ -1357,18 +1389,38 @@ img.dock-relic-preview { padding: 10px; }
 
 .cinema-boat-pill {
   margin: 0;
-  padding: 8px 16px;
-  border-radius: 5px;
-  background: var(--surface-veil);
-  border: 1px solid var(--brass-dim);
+  min-height: 48px;
+  padding: 7px 15px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #101e21, #192b28);
+  border: 1px solid var(--control-line);
+  box-shadow: inset 0 2px 6px rgba(2, 10, 12, 0.43);
 }
+
+.cinema-boat-pill label { color: var(--jade); }
 
 .cinema-cta {
-  padding: 12px 28px;
+  min-height: 48px;
+  padding: 10px 26px;
+  border-radius: 9px;
   font-size: 16px;
-  letter-spacing: 0.065em;
+  letter-spacing: 0.045em;
+  box-shadow: inset 0 1px 0 #f7e7c5, 0 4px 10px rgba(3, 12, 11, 0.42);
 }
 
+.title-record {
+  display: inline-block;
+  max-inline-size: 100%;
+  margin-block-start: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface-veil);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
 
 /* === v48 全球化双语切换按钮 === */
 .title-lang-btn {
@@ -1715,11 +1767,19 @@ span.water-tab { cursor: default; }
   color: var(--paper);
 }
 
+.quest-status {
+  display: block;
+  margin-block-start: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--jade);
+}
+
 .quest-item p {
-  margin: 3px 0 0;
+  margin: 5px 0 0;
   font-size: 13px;
   color: var(--muted);
-  line-height: 1.58;
+  line-height: 1.75;
 }
 
 .bond-grid {
@@ -1739,9 +1799,9 @@ span.water-tab { cursor: default; }
 .bond-card img {
   width: 44px;
   height: 44px;
-  border-radius: 4px;
+  border-radius: 50%;
   object-fit: cover;
-  border: 1px solid var(--line);
+  border: 1px solid var(--brass);
   flex-shrink: 0;
 }
 
@@ -1969,7 +2029,9 @@ span.water-tab { cursor: default; }
   .cinema-boat-pill input { min-height: 44px; font-size: 16px; }
   .cinema-cast { width: 100%; order: 1; margin-block: 14px 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .cinema-cast .cast-mini { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: start; }
-  .cinema-cast .cast-mini img { width: 32px; height: 32px; margin: 0; flex: none; }
+  .cinema-cast .cast-mini img { width: 36px; height: 36px; margin: 0; flex: none; }
+  .cast-caption strong { font-size: 14px; overflow-wrap: break-word; }
+  .cinema-cast .cast-caption span { font-size: 11px; }
   .title-lang-btn, .overlay .btn-cta, .overlay .tool-btn { min-height: 44px; }
 }
 
@@ -2219,7 +2281,7 @@ span.water-tab { cursor: default; }
     gap: 8px 10px;
     padding: 11px 12px;
   }
-  .vn-portrait-wrap { width: 48px; height: 48px; }
+  .vn-portrait-wrap { width: 48px; height: 48px; border-radius: 50%; }
   .vn-content { display: contents; }
   .vn-speaker-row { align-self: center; margin-bottom: 0; }
   .vn-speaker-row strong { font-size: 16px; letter-spacing: 0; }
@@ -2245,7 +2307,7 @@ span.water-tab { cursor: default; }
 
 @media (min-width: 701px) and (max-height: 520px) {
   .vn-dialog-box { gap: 12px; padding: 12px; }
-  .vn-portrait-wrap { width: 76px; height: 76px; }
+  .vn-portrait-wrap { width: 76px; height: 76px; border-radius: 50%; }
   .vn-text { margin-bottom: 8px; line-height: 1.85; }
 }
 

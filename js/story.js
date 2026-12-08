@@ -1,6 +1,4 @@
-// 《广富林·沉光捕捞》v35 史料考据版世界观《云间沉光录》、四大人物与四幕护宝悬疑剧情
-// 100% 立足真实松江史料：广富林遗址（距今四千年）、北宋兴圣教寺方塔（1068）、明嘉靖大仓桥与水次西仓、
-// 清乾隆御赞秀野桥四鳃鲈、明代董其昌松江画派与「衣被天下」松江布、1900年西佘山天文台。
+// 《广富林·沉光捕捞》的虚构旧案。大仓桥、秀野桥、广富林与佘山是故事的地方参照。
 
 export const WORLD_LORE = {
   title: '云间沉光录',
@@ -10,9 +8,9 @@ export const WORLD_LORE = {
 
 export const SCENE_HISTORY = {
   cangcheng: {
-    tag: '明嘉靖 · 大仓桥（永丰桥）与水次西仓',
+    tag: '仓城旧渡 · 大仓桥',
     speaker: 'shenbo',
-    line: '这座五孔石拱大仓桥始建于明嘉靖年间，桥北就是当年苏松漕粮重地「水次西仓」。当年漕船云集，桥底淤泥里沉着不少明清官窑酒坛与古铜镜。',
+    line: '从前漕船穿过五孔桥去仓城卸粮。退潮时，沿桥墩照一照，淤泥里有东西反光。',
   },
   xiuye: {
     tag: '秀野秋汛',
@@ -27,14 +25,14 @@ export const SCENE_HISTORY = {
   sheshan: {
     tag: '佘山夜巡',
     speaker: 'linchuan',
-    line: '方塔的檐铃还听得见。探灯扫过前，先看清暗船的动向。',
+    line: '盯住暗船的灯柱。等它从身前扫过，再从阴影里下潜。',
   },
 };
 
 export const MIRROR_CLUE_CALLOUT = {
   speaker: 'linchuan',
-  zh: ['是祖父的刻痕。', '断索就在桥墩旁的浅水里。'],
-  en: ['Grandfather’s mark.', 'The lifeline is in the shallows by the pier.'],
+  zh: ['是祖父的刻痕。断索就在桥墩旁的浅水里。', '带回船底，沈伯认得他打的结。'],
+  en: ['Grandfather’s mark. The lifeline is in the shallows by the pier.', 'Bring it to the boat. Shen will recognize his knot.'],
 };
 
 export const RELIC_HISTORY_CALLOUTS = {
@@ -71,7 +69,8 @@ export const CHARACTERS = {
   guqingyuan: {
     id: 'guqingyuan',
     name: '顾清远',
-    role: '古玩考据学者 · 暗通走私的幕后真凶',
+    role: '古玩考据学者',
+    revealedRole: '暗船货主',
     avatar: 'assets/char_guqingyuan.jpg',
     color: '#c9a6ff',
   },
@@ -93,8 +92,20 @@ export const CHARACTERS = {
 
 const ACT_1_OPENING = {
   speaker: 'shenbo',
-  text: '十二年前，你祖父提着这盏灯下水，就没回来。退潮了，林川，先照照大仓桥下。',
-  textEn: 'Lin Chuan, your grandfather carried this lantern on the night he vanished twelve years ago. The tide is out. Start beneath Dacang Bridge.',
+  text: ['十二年前，你祖父提着这盏灯下水，再没回来。', '林川，退潮了。先看看大仓桥下那面铜镜。'],
+  textEn: ['Twelve years ago, your grandfather took this lantern down. He never came back.', 'Tide’s out, Lin Chuan. Look for the bronze mirror under Dacang Bridge.'],
+};
+
+const ACT_2_MIDSTREAM = {
+  speaker: 'shenbo',
+  text: ['没带回断索，我还认不出你祖父走的水路。', '今夜从秀野桥当中下水，留心急流。'],
+  textEn: ['Without the lifeline, I can’t place your grandfather’s route.', 'We’ll go in midstream at Xiuye Bridge. Watch the current.'],
+};
+
+const ACT_2_RIDGE = {
+  speaker: 'shenbo',
+  text: ['断索上的结，是你祖父惯用的打法。', '他总沿着秀野石脊下潜，半途的气眼能补氧。'],
+  textEn: ['I know that knot. Your grandfather always tied his line that way.', 'He used to dive along Xiuye’s stone ridge. There’s an air vent partway down.'],
 };
 
 export function getAct1OpeningLine(isEn = false) {
@@ -102,121 +113,124 @@ export function getAct1OpeningLine(isEn = false) {
 }
 
 export function getAct2OpeningLine(lifelineDelivered, isEn = false) {
-  if (lifelineDelivered) {
-    return {
-      speaker: 'shenbo',
-      text: isEn
-        ? 'I recognize the knot on the lifeline you brought back. Your grandfather used to dive by the stone ridge at Xiuye. Follow its sheltered side into the deep pool.'
-        : '你带回的救生索上有你祖父打的结。他从前沿秀野的石脊下潜。今夜贴着背流的一侧走，就能进深潭。',
-    };
-  }
-  return {
-    speaker: 'shenbo',
-    text: isEn
-      ? 'We’re still missing the old lifeline. I can’t place your grandfather’s route, so we’ll enter Xiuye from midstream. Watch the current.'
-      : '救生索还没带回，认不出你祖父走的是哪一道水路。今夜先从秀野桥当中下水，留心急流。',
-  };
+  const line = lifelineDelivered ? ACT_2_RIDGE : ACT_2_MIDSTREAM;
+  return { speaker: line.speaker, text: isEn ? line.textEn : line.text };
 }
 
-// 四幕跌宕反转史料护宝剧情（起 -> 承 -> 转[学者反目] -> 合[佘山拦截]）
 export const ACTS = {
   1: {
-    actTitle: '第一幕 · 仓城旧信（起）',
-    location: '明嘉靖大仓桥 · 水次西仓古渡',
+    actTitle: '第一幕 · 仓城旧事',
+    location: '大仓桥 · 旧漕渡',
     lines: [ACT_1_OPENING],
   },
   2: {
-    actTitle: '第二幕 · 秀野断缆（承）',
-    location: '秀野桥急流 · 松江四鳃鲈原产地',
+    actTitle: '第二幕 · 秀野急流',
+    location: '秀野桥 · 深潭',
     lines: [
-      getAct2OpeningLine(false),
+      ACT_2_MIDSTREAM,
       {
         speaker: 'shenbo',
-        text: '那夜雨大，我只听见缆一下松了。他带下水的玉琮拓本也没了影。我只来得及把你带回仓城。',
-        textEn: 'Rain was coming down hard. I heard the lifeline go slack, and the jade rubbing he took down vanished too. All I could do was get you back to Cangcheng.',
+        text: ['那夜雨大，缆忽然松了。我只来得及把你拽回船上。', '你祖父带着玉琮拓本下的水。到深潭里找找，说不定还在。'],
+        textEn: ['The rain was coming down hard when the line went slack. I had just enough time to pull you aboard.', 'Your grandfather took a jade rubbing down with him. Look for it in the deep pool.'],
       },
       {
         speaker: 'suwanqing',
-        text: '那批高价收玉的买主，背后隐约牵扯着广富林的考据学者「顾清远」。现在你打算怎么破局？是专注捐展护宝查真凶，还是先借仓城行市赚足银两换大船？',
+        text: ['西仓来了一拨高价收玉的人。我见他们进过顾先生的门。', '你要是愿替馆里留意古物，我替你抬抬估价。要现银，我手上也有。'],
+        textEn: ['Some buyers came to West Wharf offering a fortune for jade. I saw them call on Professor Gu.', 'Look out for the museum’s relics, and I’ll raise your salvage rates. I can offer silver up front, too.'],
         choice: {
           optA: {
-            label: '【护宝查凶】将文物悉数登记入馆，正面追查断缆真凶！（全收益永久 +15%）',
+            label: '接下馆里的委托 · 估价倍率 +0.15',
+            labelEn: 'Take the museum’s commission · Value multiplier +0.15',
             path: 'guardian',
-            bonusText: '你握紧祖父的捞钩，立誓让每一件松江古珍都留在广富林博物馆，绝不流落黑市！',
+            bonusText: '苏晚晴在册上改了估价。“我去跟馆里谈。你专心找东西，起了钩就稳稳带上来。”',
+            bonusTextEn: 'Su changes a number in her ledger. “I’ll talk to the museum. You find what’s down there and bring it back in one piece.”',
           },
           optB: {
-            label: '【商道破局】借苏晚晴行市渠道迅速敛银换购蓝印楼船！（立得 +380 两）',
+            label: '收下苏晚晴的盘缠 · +380 两',
+            labelEn: 'Take Su’s advance · +380 silver',
             path: 'tycoon',
-            bonusText: '苏晚晴递来一叠仓城银票：“船快网大才有话语权，今夜先在秀野桥满载而归！”',
+            bonusText: '苏晚晴把银子推过来。“三百八十两。归航后去找沈伯，买船还是置网，由你拿主意。”',
+            bonusTextEn: 'Su slides the silver across. “Three hundred and eighty. See Shen when you get back. Boat or net, it’s your call.”',
           },
         },
       },
     ],
   },
   3: {
-    actTitle: '第三幕 · 广富林反目（转 · 惊天反转）',
-    location: '广富林水下遗址 · 四千年上海之根',
+    actTitle: '第三幕 · 沉城借展书',
+    location: '广富林 · 沉城水道',
     lines: [
       {
         speaker: 'guqingyuan',
-        text: '你祖父当年不肯说出那件玉琮的下落。我找了十二年，终于摸清了进广富林的水道。',
-        textEn: 'Your grandfather wouldn’t tell me where the jade cong lay. It took me twelve years to find the channel into Guangfulin.',
+        text: ['你祖父当年不肯说出那件玉琮的下落。', '十二年了，我总算摸清了进沉城的水道。'],
+        textEn: ['Your grandfather never told me where the jade cong lay.', 'Twelve years on, I finally know the channel into the ruins.'],
       },
       {
         speaker: 'linchuan',
-        text: '顾先生，那晚你也在？我祖父失踪的事，你究竟知道多少？',
-        textEn: 'Professor Gu, were you there that night? What do you know about my grandfather’s disappearance?',
+        text: '顾先生，你亲口问过他？那夜船上还有谁？',
+        textEn: 'You asked him yourself, Professor Gu? Who else was on the boat that night?',
       },
       {
         speaker: 'guqingyuan',
-        text: '（冷笑推了推金丝眼镜）埋在淤泥里的四千年黑陶与玉琮，换成真金白银才叫价值！今夜暴风雨将至，我已经封锁了广富林水道——识相的把船上文物交出来！',
+        text: ['埋在淤泥里的四千年玉琮，换成真金白银才叫价值。', '“水道是我的人守着。把船上的古物交出来，我放你过去。”'],
+        textEn: ['A four-thousand-year-old jade cong buried in silt is worth something when it turns into hard silver.', 'My people watch the channel. Hand over what’s on your boat, and I’ll let you through.'],
       },
       {
         speaker: 'chenlao',
-        text: '（拄杖赶来）馆里从没签过你声称的海外借展。林川，先看沉城里还留着什么，把查得到的证据带回来。',
-        textEn: '(Hurrying over with his cane) The museum never signed off on that overseas loan. Lin Chuan, see what’s left in the ruins and bring back whatever evidence you can.',
+        text: ['馆里从没签过那份海外借展。', '林川，下水找批文。我要看上面的印和收货人的名字。'],
+        textEn: ['The museum never signed an overseas loan.', 'Lin Chuan, find that permit. I need the seal and the name of the consignee.'],
       },
       {
         speaker: 'shenbo',
-        text: '陈老馆长来得正好！林川，水下警报已响——顾清远的暗船正往深渊抛锚，你要先护住馆藏玉琮，还是趁乱截他的官银箱断他财路？',
+        text: ['沈伯握住舵柄。“暗船已经往沉城下锚了。”', '“陈馆长能给你加估价。我这边还备着些银子。你要哪样？”'],
+        textEn: ['Shen grips the tiller. “Gu’s boat is dropping anchor over the ruins.”', '“Chen can raise your salvage rates. I’ve put some silver aside. Take whichever helps.”'],
         choice: {
           optA: {
-            label: '【护脉抢宝】配合陈老馆长优先抢救广富林良渚玉琮！（全收益永久 +15%）',
+            label: '接下陈馆长的委托 · 估价倍率 +0.15',
+            labelEn: 'Take Chen’s commission · Value multiplier +0.15',
             path: 'guardian',
-            bonusText: '陈老馆长热泪盈眶：“好孩子，跟你爷爷林远舟一模一样的风骨！快下潜！”',
+            bonusText: '陈老馆长合上册子。“照你祖父的规矩，东西从哪儿起的，一件一件记下来。”',
+            bonusTextEn: 'Chen closes his ledger. “Do it your grandfather’s way. Mark the place you bring each piece up from.”',
           },
           optB: {
-            label: '【釜底抽薪】先撬开顾清远沉在水底的官银暗匣断其退路！（立得 +380 两）',
+            label: '收下沈伯的银子 · +380 两',
+            labelEn: 'Take Shen’s silver · +380 silver',
             path: 'tycoon',
-            bonusText: '沈伯拍案叫绝：“断他走私盘缠，看他今晚还怎么雇船逃出黄浦江！”',
+            bonusText: '沈伯解开银袋。“三百八十两，先收着。船底的灯我会留到最后。”',
+            bonusTextEn: 'Shen unties the purse. “Three hundred and eighty. Take it. I’ll leave the lamp burning over the boat.”',
           },
         },
       },
     ],
   },
   4: {
-    actTitle: '第四幕 · 佘山截船（合 · 终局对决）',
-    location: '北宋松江方塔与 1900 西佘山天文台水域',
+    actTitle: '第四幕 · 佘山截船',
+    location: '佘山 · 星潭水口',
     lines: [
       {
         speaker: 'suwanqing',
-        text: '顾清远的走私暗船已被仓城水警和渔民逼到佘山脚下！趁他还没把最后一批古珍转运出黄浦江，今夜就在方塔与天文台下彻底拦住他！',
+        text: ['乡亲们把顾清远的暗船堵在佘山水口。', '那条船上有本铁皮账册。找到账，才知道谁付了那夜的银子。'],
+        textEn: ['The boatmen have Gu’s barge blocked in the channel below Sheshan.', 'There’s an ironbound ledger aboard. Find out who paid for what happened that night.'],
       },
       {
         speaker: 'guqingyuan',
-        text: '就凭你一条松江渔船也敢挡路？今晚风高浪急，秀野冬汛巨鲈正猛，看你能捞走几件！',
+        text: '就凭你这一条船？把探灯打亮。照着水口，别放人下去。',
+        textEn: 'Just one boat? Light the searchlamp. Keep it on the channel. Let nobody down.',
       },
       {
         speaker: 'chenlao',
-        text: '北宋方塔的钟声响了，西佘山天文台的星光也正照着这片水口。林川，松江四千年的根脉与你祖父十二年的清白，今晚全托付给你了！',
+        text: '看到铁皮账册就捞起来。拿到手，记得顺着船灯回来。',
+        textEn: 'Raise the ledger if you see it. Once you have it, follow your boat’s lamp back.',
       },
       {
         speaker: 'axiupo',
-        text: '满船乡亲都在岸上替你挑着灯笼呐！平安归来，阿婆给你温一壶最暖的仓城花雕！',
+        text: '阿婆替你温着酒呢。灯还亮着，船还在，慢些回来。',
+        textEn: 'I’ve put the wine on to warm. The lamp will be lit and the boat will be here. Take your time coming home.',
       },
       {
         speaker: 'linchuan',
-        text: '十二年的血债，四千年的松江文脉，今夜一并讨回！提灯，深潜！',
+        text: '我去找那本账。沈伯，替我看住船灯。',
+        textEn: 'I’m going after the ledger. Shen, keep an eye on that lamp for me.',
       },
     ],
   },
@@ -228,58 +242,78 @@ export function resolveTrueEnding({ score, museumCount, bossKills, boatId, story
       ? {
           code: 'SECRET TRUE ENDING S · CASE SOLVED',
           title: 'Guardian of Songjiang’s Root',
-          poem: `“${boatName}” cleared grandfather’s name—4,000 years of Guangfulin shine on!`,
-          epilogue: `You recovered ${cluesCount}/4 pieces of evidence and gave Curator Chen enough to expose Gu Qingyuan’s scheme and clear your grandfather’s name. At Dacang Bridge, Old Shen and A-Xiu Po set lanterns afloat for him.`,
+          poem: `“${boatName}” came to rest beneath Dacang Bridge. Twelve years on, lanterns floated downriver for Lin Yuanzhou.`,
+          epilogue: [
+            `You brought back ${cluesCount}/4 pieces of evidence. With them, Curator Chen uncovered Gu’s scheme and cleared Lin Yuanzhou’s name.`,
+            'Shen and A-Xiu Po set the lanterns on the water. As they drifted through the bridge arches, the boatmen began to sing.',
+          ],
         }
       : {
           code: 'SECRET TRUE ENDING S · 隐藏真结局',
           title: '云间昭雪 · 松江守脉人',
-          poem: `「${boatName}」铁证如山洗沉冤，四千年广富林长明人间！`,
-          epilogue: `你带回了 ${cluesCount}/4 件旧案证物。陈老馆长凭这些证据揭开顾清远的阴谋，为林远舟洗清冤屈。那天夜里，沈伯与阿绣婆在大仓桥下为他放了河灯。`,
+          poem: `「${boatName}」泊在大仓桥下。隔了十二年，河灯终于为林远舟亮起。`,
+          epilogue: [
+            `你带回了 ${cluesCount}/4 件旧案证物。陈老馆长把这些证据串起来，查清了顾清远的买卖，也为林远舟洗清冤屈。`,
+            '沈伯与阿绣婆把河灯放进水里。灯漂过桥洞时，老船工们轻轻唱了起来。',
+          ],
         };
   }
   if (storyPath === 'guardian' && (museumCount >= 3 || bossKills >= 1 || score >= 4200)) {
     return isEn
       ? {
           code: 'TRUE ENDING A · HERITAGE KEEPER',
-          title: 'Master Guardian of Guangfulin',
-          poem: `“${boatName}” braved the abyss to safeguard 4,000 years of Songjiang heritage!`,
-          epilogue: 'You intercepted Gu Qingyuan’s smuggling barge beneath Sheshan and returned the Liangzhu Jade Cong, black pottery ding, and Dong Qichang scroll to Guangfulin Museum. Old Shen raised a memorial stele by Dacang Bridge to honor your grandfather.',
+          title: 'Keeper of Guangfulin',
+          poem: `At dawn, “${boatName}” crossed the bridge’s reflection once more.`,
+          epilogue: [
+            museumCount
+              ? `Curator Chen catalogued ${museumCount} kinds of finds from your dives, with the locations you noted.`
+              : 'Curator Chen took your dive notes and marked the channels for the next survey.',
+            'Shen hung your grandfather’s lantern on the rail. The old case still has loose ends.',
+          ],
         }
       : {
           code: 'TRUE ENDING · 真结局 A',
-          title: '松江护宝宗师',
-          poem: `「${boatName}」破浪护国宝，四千年广富林文脉永传！`,
-          epilogue: '你在佘山脚下截获顾清远的走私暗船，追回良渚神徽玉琮、广富林黑陶鼎与董其昌真迹，全部入藏广富林水下博物馆。老船匠沈伯在明代大仓桥畔为祖父正名立碑，松江文脉得以永续。',
+          title: '广富林护宝人',
+          poem: `天亮时，「${boatName}」又划过大仓桥的倒影。`,
+          epilogue: [
+            museumCount
+              ? `陈老馆长把你打捞的 ${museumCount} 种名物录入馆册，连同各自出水的位置一并记下。`
+              : '陈老馆长收下你的潜游笔记，准备按你标出的水道再去勘查。',
+            '沈伯把你祖父的灯挂回船舷。那桩旧案，还有几处没能查明。',
+          ],
         };
   }
   if (storyPath === 'tycoon' || boatId === 'blue_sail' || score >= 5200) {
     return isEn
       ? {
           code: 'TRUE ENDING B · RIVER MAGNATE',
-          title: 'Grand Merchant of Yunjian',
-          poem: `“${boatName}” flies Songjiang’s indigo sails across the thriving canals of Cangcheng!`,
-          epilogue: 'You bought out Gu Qingyuan’s entire black-market network, forcing his surrender, and partnered with Su Wanqing to revive Cangcheng’s historic wharves and Four-Gilled Perch banquets.',
+          title: 'Merchant of Yunjian',
+          poem: boatId === 'blue_sail'
+            ? `The indigo sail of “${boatName}” caught the morning wind over West Wharf.`
+            : `“${boatName}” tied up at West Wharf as the stalls opened for morning trade.`,
+          epilogue: ['Su Wanqing set out a bowl of perch soup and sat down to talk through the next cargo.', 'Across the bridge, Curator Chen is still looking for the missing evidence.'],
         }
       : {
           code: 'TRUE ENDING · 真结局 B',
-          title: '云间水路巨贾',
-          poem: `「${boatName}」蓝印高帆映华亭，仓城商贸名动江南！`,
-          epilogue: '你凭借雄厚财力买断顾清远的全部黑市渠道，迫使其束手就擒，并与苏晚晴联手复兴仓城水次西仓商贸与四鳃鲈雅宴。蓝印锦帆楼船自此成为松江水乡最传奇的风景。',
+          title: '云间水路商人',
+          poem: boatId === 'blue_sail'
+            ? `西仓开市时，「${boatName}」的蓝印帆正好吃上晨风。`
+            : `「${boatName}」在西仓靠岸，行市刚开张。`,
+          epilogue: ['苏晚晴端来一碗鲈汤，坐下和你盘算下一趟货。', '桥那头，陈老馆长还在找散落的证物。'],
         };
   }
   return isEn
     ? {
         code: 'ENDING C · MISTS REMAIN',
         title: 'Night Ferry Heir of Cangcheng',
-        poem: `“${boatName}” pierced the autumn mist—yet deeper secrets still sleep below!`,
-        epilogue: 'You salvaged prized Songjiang relics and returned safely, though Gu Qingyuan slipped away into the fog with half a chart. Upgrade to the Indigo Flagship and gather 3+ case clues on your next run to solve the 12-year mystery!',
+        poem: `“${boatName}” made it back through the mist to Cangcheng.`,
+        epilogue: ['Shen keeps the lantern lit for the next low tide.', 'Bring the severed lifeline back to him to open the Xiuye ridge route. The old case needs at least three pieces of evidence.'],
       }
     : {
         code: 'ENDING C · 迷雾未散',
         title: '仓城夜渡传人',
-        poem: `「${boatName}」初破大仓烟雨夜，松江旧案待重探！`,
-        epilogue: '你成功抢救出多件松江珍宝并平安归航，但顾清远借夜雾弃船潜逃，仍带走了半卷古图。仓城大仓桥的灯火依旧长明——整备好蓝印楼船与精钢巨网，再启航彻底了结这桩松江旧案吧！',
+        poem: `「${boatName}」穿过夜雾，回到了仓城。`,
+        epilogue: ['沈伯把灯留着，等下一次退潮。', '把断索带回交给沈伯，就能从秀野石脊下水。旧案至少需要三件证物。'],
       };
 }
 
@@ -373,10 +407,12 @@ export const CASE_CLUES = [
     name: '断刃救生铁索',
     nameEn: 'Severed Lifeline Cable',
     tag: '证物 ① · 大仓桥底',
-    speaker: 'linchuan',
-    callout: '断口太齐了。带回船上，请沈伯辨认这个结。',
-    calloutEn: 'That cut is too clean. I’ll show Old Shen the knot.',
+    speaker: 'shenbo',
+    callout: ['这结是你祖父打的。断口齐得像用刀割过。', '明夜我把船停在秀野石脊上方。'],
+    calloutEn: ['Your grandfather tied this knot. The end looks cleanly cut.', 'Tomorrow night I’ll moor above the ridge at Xiuye.'],
     dossier: '从大仓桥墩旁打捞的半截救生索。沈伯认出了林远舟打的结，断口留着利刃的切痕。',
+    dossierEn: 'Half a lifeline recovered beside a Dacang Bridge pier. Shen recognized Lin Yuanzhou’s knot. A blade left a clean cut.',
+    tagEn: 'Evidence 1 · Dacang Bridge',
   },
   {
     id: 'clue_rubbing',
@@ -387,7 +423,9 @@ export const CASE_CLUES = [
     speaker: 'shenbo',
     callout: '是林远舟的玉琮拓本。油纸还系着阿绣婆的花布线。',
     calloutEn: 'Lin Yuanzhou’s jade rubbing. A-Xiu Po’s indigo thread still ties the paper.',
-    dossier: '藏于秀野桥急流深潭的防水油纸卷，记录着广富林水下核心层良渚玉琮的精确方位，证实当年有人抢图灭口。',
+    dossier: '从秀野急流里捞出的油纸卷，用蓝印花布线扎着。拓本的页角画有一条通往广富林沉城的水路。',
+    dossierEn: 'An oilskin roll from the Xiuye rapids, tied with indigo thread. The corner of the rubbing shows a route into the Guangfulin ruins.',
+    tagEn: 'Evidence 2 · Xiuye Rapids',
   },
   {
     id: 'clue_permit',
@@ -398,7 +436,9 @@ export const CASE_CLUES = [
     speaker: 'chenlao',
     callout: '借展批文的印章是伪造的。收货方是地下拍卖行。',
     calloutEn: 'The permit bears a forged seal. It names a black-market auction house.',
-    dossier: '自广富林沉城走私暗船掉落的蜡封铜筒，内藏伪造文博借展批文与洋行货单，直指顾清远盗卖国宝铁证。',
+    dossier: '蜡封铜筒里装着一份借展批文。印章与馆里留存的不同，收货一栏写的是一家地下拍卖行。',
+    dossierEn: 'A loan permit from a wax-sealed copper tube. The seal differs from the museum’s, and the consignee is a black-market auction house.',
+    tagEn: 'Evidence 3 · Guangfulin Ruins',
   },
   {
     id: 'clue_ledger',
@@ -409,6 +449,8 @@ export const CASE_CLUES = [
     speaker: 'suwanqing',
     callout: '账册里有十二年前的银钱往来。割断救生索的那一笔也在。',
     calloutEn: 'This ledger goes back twelve years. The payment for cutting the lifeline is right here.',
-    dossier: '于佘山星潭截获的走私暗船压舱铁皮账册，逐笔记录十二年前买凶断缆及历年倒卖松江古珍的罪证。',
+    dossier: '佘山暗船的铁皮账册上，有一笔十二年前风雨夜的支出。付款旁注写着那根救生索。',
+    dossierEn: 'An ironbound ledger from the barge at Sheshan. A payment dated to the storm twelve years ago carries a note about the lifeline.',
+    tagEn: 'Evidence 4 · Sheshan',
   },
 ];

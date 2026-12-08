@@ -11,12 +11,12 @@
   <meta name="twitter:card" content="summary_large_image" />
   <title>广富林·沉光捕捞｜松江水下动作捕捞与肉鸽构筑</title>
   <link rel="icon" href="assets/sprites/logo_emblem.png" type="image/png" />
-  <link rel="stylesheet" href="style.css?v=105&amp;rev=c05d2011ce" />
+  <link rel="stylesheet" href="style.css?v=105&amp;rev=23e852b43b" />
 </head>
 <body>
   <div id="app">
     <!-- 100% 全屏实时水下动作捕捞画布 -->
-    <canvas id="gameCanvas"></canvas>
+    <canvas id="gameCanvas" tabindex="-1" aria-label="水下操作区" inert></canvas>
 
     <!-- 电影级 2.39:1 宽银幕上下黑边（剧情过场与巨鲈皇 Boss 登场瞬间平滑滑入！） -->
     <div id="cinemaBars" class="cinema-bars" aria-hidden="true">
@@ -158,12 +158,24 @@
           <span class="title-line">秋汛退去，大仓桥下露出旧河床。</span>
           <span class="title-line">提灯入水，追查祖父失踪的真相。</span>
         </p>
-        <div class="cast-strip cinema-cast">
-          <div class="cast-mini"><img src="assets/char_linchuan.jpg" alt="林川" /><span>林川 · 潜渊船匠</span></div>
-          <div class="cast-mini"><img src="assets/char_shenbo.jpg" alt="沈伯" /><span>沈伯 · 大仓老舵</span></div>
-          <div class="cast-mini"><img src="assets/char_suwanqing.jpg" alt="苏晚晴" /><span>苏晚晴 · 仓城掌柜</span></div>
-          <div class="cast-mini"><img src="assets/char_guqingyuan.jpg" alt="顾清远" /><span>顾清远 · 神秘学者</span></div>
-        </div>
+        <ul class="cast-strip cinema-cast" aria-label="主要人物">
+          <li class="cast-mini">
+            <img src="assets/char_linchuan.jpg" alt="" />
+            <div class="cast-caption"><strong>林川</strong><span>船匠</span></div>
+          </li>
+          <li class="cast-mini">
+            <img src="assets/char_shenbo.jpg" alt="" />
+            <div class="cast-caption"><strong>沈伯</strong><span>老舵手</span></div>
+          </li>
+          <li class="cast-mini">
+            <img src="assets/char_suwanqing.jpg" alt="" />
+            <div class="cast-caption"><strong>苏晚晴</strong><span>酒楼掌柜</span></div>
+          </li>
+          <li class="cast-mini">
+            <img src="assets/char_guqingyuan.jpg" alt="" />
+            <div class="cast-caption"><strong>顾清远</strong><span>考据学者</span></div>
+          </li>
+        </ul>
         <div class="cinema-start-bar">
           <div class="boat-name-row cinema-boat-pill">
             <label for="inputBoatName">船号</label>
@@ -171,7 +183,7 @@
           </div>
           <button id="btnStart" class="btn-cta cinema-cta" type="button">✦ 提灯入水 · 立即出航</button>
         </div>
-        <div id="titleRecordPill" class="hidden" style="margin-top:10px;display:inline-block;padding:5px 14px;border-radius:999px;background:rgba(10,20,28,0.72);border:1px solid rgba(255,216,128,0.45);color:#ffe59e;font-size:12px;font-weight:700;letter-spacing:0.5px;"></div>
+        <div id="titleRecordPill" class="title-record hidden"></div>
       </div>
     </section>
 
@@ -425,6 +437,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="js/app.js?v=105&amp;rev=aa2f837c70"></script>
+    <script type="module" src="js/app.js?v=105&amp;rev=e4c431c48d"></script>
 </body>
 </html>

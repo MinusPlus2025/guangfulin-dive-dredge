@@ -6,10 +6,13 @@
 // - 戴夫式氧气 & 渔篓撤离循环：深水打捞装满渔篓，游回水面乌篷船瞬间倾泻变现 + 补满氧气！
 
 import { WATERS, RELICS, BOATS } from './roguelike.js?v=89&rev=a8575398c0';
-import { CASE_CLUES } from './story.js?v=105&rev=bf6e4ac8d3';
-import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97&rev=b434598a61';
+import { CASE_CLUES } from './story.js?v=105&rev=a475d7462d';
+import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97&rev=dfee82633d';
 
 const NIGHT_LOCATIONS_EN = ['Dacang Bridge', 'Xiuye Rapids', 'Guangfulin Ruins', 'Sheshan Star Abyss'];
+const HARPOON_RANGE = 340;
+const CHARGED_HARPOON_RANGE = 440;
+const HARPOON_TARGETS = new Set(['relic', 'fish', 'chest', 'turtle', 'orb', 'jelly', 'clue', 'mine', 'bell', 'boss']);
 const DIVE_NOTICES = {
   vortex: {
     tone: 'danger',
@@ -76,6 +79,7 @@ export class ActionEngine {
     this._preloadImages();
 
     this.running = false;
+    this.titleBackdrop = true;
     this.time = 0;
     this.hitStop = 0;
     this.shake = 0;
@@ -369,6 +373,7 @@ export class ActionEngine {
   }
 
   startRun(waterIdx = 0) {
+    this.titleBackdrop = false;
     this.day = 1;
     this.score = 0;
     this.maxCombo = 0;
@@ -1102,8 +1107,11 @@ export class ActionEngine {
           title = isEn ? 'Songjiang Lotus Lantern' : '仓城荷花河灯';
           sub = isEn ? '+5s Time · +38% O₂' : '航时 +5秒 · 补氧 +38%';
         } else if (e.kind === 'clue') {
-          title = isEn ? `🔍 Evidence: ${e.name}` : `🔍 旧案证物 · ${e.name}`;
-          sub = isEn ? 'Harpoon to Salvage Key Case Evidence (+320 Ag)' : '打捞解锁十二年旧案关键铁证 (+320两)';
+          const knownClue = CASE_CLUES.find((clue) => clue.id === e.clueId);
+          title = isEn ? knownClue?.nameEn || e.name : e.name;
+          sub = e.clueId === 'clue_rope'
+            ? (isEn ? 'Harpoon, then deliver to Shen · 320 Ag' : '鱼叉打捞，交回船上 · 320 两')
+            : (isEn ? 'Harpoon to recover evidence' : '用鱼叉打捞证物');
         } else if (e.kind === 'mine') {
           title = isEn ? '💣 Smuggler Underwater Mine' : '💣 顾清远暗船水下暗雷';
           sub = isEn ? 'Avoid! Or Charged Harpoon to Detonate & Stun Fish' : '勿碰！长按蓄力鱼叉引爆可震晕鱼群爆银！';
@@ -1258,20 +1266,14 @@ export class ActionEngine {
       expanded: false,
       fade: 0.45,
     });
+    if (this.ghostHint) this.ghostHint.fired = true;
     this.audio.playSonar();
   }
 
   fireHook(charged = false) {
     if (!this.running || this.hooks.length > 0) return;
     this.audio.unlock();
-    // 悬停磁吸瞄准辅助：鼠标悬停在水下可捕获目标上点击时，鱼叉精准锁定目标中心！
-    let baseAngle = this.diver.aimAngle;
-    if (
-      this.hoveredTarget &&
-      ['relic', 'fish', 'chest', 'turtle', 'orb', 'jelly', 'boss'].includes(this.hoveredTarget.kind)
-    ) {
-      baseAngle = Math.atan2(this.hoveredTarget.y - this.diver.y, this.hoveredTarget.x - this.diver.x);
-    }
+    const { angle: baseAngle } = this._getHarpoonAim();
     const angles = this.build.twinHook ? [baseAngle - 0.14, baseAngle + 0.14] : [baseAngle];
     const spd = this.build.fireSpeed * (charged ? 1.45 : 1.0);
 
@@ -1286,7 +1288,7 @@ export class ActionEngine {
         caught: null,
         pierced: [],
         charged,
-        maxLen: charged ? 440 : 340,
+        maxLen: charged ? CHARGED_HARPOON_RANGE : HARPOON_RANGE,
       });
     }
     if (charged) {
@@ -1298,6 +1300,14 @@ export class ActionEngine {
       else this.audio.playWoodClick(1.1);
     }
     if (this.tutStep === 0) this.tutStep = 1;
+  }
+
+  _getHarpoonAim() {
+    const hovered = this.hoveredTarget;
+    const target = hovered && !hovered.ref?.caught && HARPOON_TARGETS.has(hovered.kind) ? hovered : null;
+    const dx = (target ? target.x : this.mouse.x) - this.diver.x;
+    const dy = (target ? target.y : this.mouse.y + this.cameraY) - this.diver.y;
+    return { angle: Math.atan2(dy, dx), distance: target ? Math.hypot(dx, dy) : 0 };
   }
 
   triggerSonarSkill() {
@@ -1437,7 +1447,6 @@ export class ActionEngine {
         this.diver.carry.push({ name: item.name, value: item.value, evidence: item });
         this.audio.playClueDiscovery?.();
         this.spawnShockwave(this.diver.x, this.diver.y, '#ff8e66', 135);
-        this.spawnPopup(item.x, item.y - 30, getLang() === 'en' ? 'Lifeline bagged · Swim back to Shen' : '断索入篓 · 游回船底交给沈伯', '#ffb47a', 18);
         this._emitHud();
         return true;
       }
@@ -1583,6 +1592,10 @@ export class ActionEngine {
 
   _isAtBoat() {
     return this.diver.y <= this.waterY + 62 && Math.abs(this.diver.x - this.boat.x) < 110;
+  }
+
+  _isCarryingLifeline() {
+    return this.diver.carry.some(({ evidence }) => evidence?.clueId === 'clue_rope');
   }
 
   getReturnPreview() {
@@ -2186,6 +2199,16 @@ export class ActionEngine {
         d.vx = 0;
         d.vy = 0;
         this._settleCargo(settlement);
+        if (!settlement.cargoCount) {
+          this.audio.playMiss();
+          this.spawnPopup(
+            this.boat.x,
+            this.waterY + 80,
+            getLang() === 'en' ? 'Shen hauled you aboard · Air restored' : '沈伯拉你回船 · 氧气已补满',
+            '#ffe594',
+            19
+          );
+        }
       }
     }
 
@@ -2807,27 +2830,27 @@ export class ActionEngine {
     }
     ctx.restore();
 
-    // 深度标尺刻线（10m / 20m / 30m / 40m 水下沉浸地标标线）
-    ctx.save();
-    ctx.strokeStyle = 'rgba(130, 230, 220, 0.12)';
-    ctx.fillStyle = 'rgba(160, 235, 225, 0.32)';
-    ctx.font = 'bold 11px "PingFang SC", sans-serif';
-    ctx.textAlign = 'left';
-    for (const m of [10, 20, 30, 40]) {
-      const my = wy + (m / 48) * (this.worldH - wy);
+    if (!this.titleBackdrop) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(130, 230, 220, 0.12)';
+      ctx.fillStyle = 'rgba(160, 235, 225, 0.32)';
+      ctx.font = 'bold 11px "PingFang SC", sans-serif';
+      ctx.textAlign = 'left';
       ctx.setLineDash([6, 10]);
-      ctx.beginPath();
-      ctx.moveTo(20, my);
-      ctx.lineTo(W - 20, my);
-      ctx.stroke();
       const isEnDepth = getLang() === 'en';
-      const depthLabel = isEnDepth
-        ? (m === 10 ? 'Shallow Reef' : m === 20 ? 'Sunken Pier' : m === 30 ? 'Guangfulin Abyss' : 'Deep Vault')
-        : (m === 10 ? '浅水鱼群层' : m === 20 ? '古渡遗址层' : m === 30 ? '广富林沉城深渊' : '暗渊重宝区');
-      ctx.fillText(`— ${m}m ${depthLabel}`, 26, my - 5);
+      for (const m of [10, 20, 30, 40]) {
+        const my = wy + (m / 48) * (this.worldH - wy);
+        ctx.beginPath();
+        ctx.moveTo(20, my);
+        ctx.lineTo(W - 20, my);
+        ctx.stroke();
+        const depthLabel = isEnDepth
+          ? (m === 10 ? 'Shallow Reef' : m === 20 ? 'Sunken Pier' : m === 30 ? 'Guangfulin Abyss' : 'Deep Vault')
+          : (m === 10 ? '浅水鱼群层' : m === 20 ? '古渡遗址层' : m === 30 ? '广富林沉城深渊' : '暗渊重宝区');
+        ctx.fillText(`— ${m}m ${depthLabel}`, 26, my - 5);
+      }
+      ctx.restore();
     }
-    ctx.setLineDash([]);
-    ctx.restore();
 
     // 水下柔和动态波光焦散纹（Caustics）+ 远景生态小鱼群剪影
     ctx.save();
@@ -3207,7 +3230,7 @@ export class ActionEngine {
       ctx.restore();
     }
     // 鼠标悬停目标：鎏金旋转锁定环 + 博物馆级检视浮卡
-    if (this.hoveredTarget) {
+    if (!this.titleBackdrop && this.hoveredTarget) {
       const ht = this.hoveredTarget;
       ctx.save();
       ctx.translate(ht.x, ht.y);
@@ -3442,14 +3465,15 @@ export class ActionEngine {
   _drawDiveNotices(ctx) {
     const isEn = getLang() === 'en';
     const compact = !!this.compactHud;
+    const carryingLifeline = this._isCarryingLifeline();
     const title = this.sceneTitleCard;
-    const titleVisible = title?.timer > 0.25;
+    const titleVisible = !carryingLifeline && title?.timer > 0.25;
     const banner = this.eventBanner.timer > 0 ? DIVE_NOTICES[this.eventBanner.id] : null;
     const tideActive = this.eventBanner.id === 'tide' && this.eventBanner.timer > 0;
     const tide = tideActive ? (isEn ? `Tonight’s tide · ${this.weather.nameEn}` : `今夜天象 · ${this.weather.name}`) : '';
     const o2Ratio = this.diver.o2 / this.diver.maxO2;
     const deepEnough = this.cameraY > 140;
-    const lowOxygen = deepEnough && o2Ratio < 0.38;
+    const lowOxygen = !this._isAtBoat() && o2Ratio < 0.38;
     const basketFull = deepEnough && this.diver.carry.length >= this.diver.carryMax;
     const depth = Math.max(0, Math.round((this.diver.y - this.waterY) / (this.worldH - this.waterY) * 48));
     let top = (this.hudInset || (compact ? 88 : 62)) + (compact ? 10 : 16);
@@ -3461,7 +3485,13 @@ export class ActionEngine {
     if (lowOxygen) {
       draw(
         isEn ? 'Low oxygen' : '氧气告急',
-        { tone: 'danger', boatCue: true, detail: isEn ? `Return to the boat (${depth}m)` : `游回乌篷船（${depth}m）` }
+        {
+          tone: 'danger',
+          boatCue: true,
+          detail: carryingLifeline
+            ? (isEn ? 'Surface now · Bring Shen the lifeline' : '立即上浮 · 把断索交给沈伯')
+            : (isEn ? `Return to the boat (${depth}m)` : `游回乌篷船（${depth}m）`),
+        }
       );
     }
 
@@ -3482,6 +3512,8 @@ export class ActionEngine {
     if (this.bellBlessTimer > 0) {
       const seconds = this.bellBlessTimer.toFixed(1);
       draw(isEn ? `Ancient bell · Unlimited O₂ ${seconds}s` : `古钟护体 · 无限氧气 ${seconds} 秒`, { tone: 'scene' });
+    } else if (carryingLifeline && !lowOxygen) {
+      draw(isEn ? 'Lifeline in basket · Surface to reach Shen' : '断索在篓 · 上浮交给沈伯', { tone: 'scene', boatCue: true });
     } else if (basketFull && !lowOxygen) {
       draw(
         isEn ? `Basket full · Unload at the boat (${depth}m)` : `渔篓已满 · 返回船底卸货（${depth}m）`,
@@ -3683,11 +3715,13 @@ export class ActionEngine {
         ctx.arc(bx, by, 2.2 + (1 - u) * 3.2, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.fillStyle = '#8ef7ee';
-      ctx.font = 'bold 10px "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      const label = getLang() === 'en' ? (v.ridge ? 'Ridge vent · O₂' : 'O₂ Bubble Vent') : (v.ridge ? '石脊气眼 · 补氧' : '古泉气眼 · 补氧');
-      ctx.fillText(label, v.x, v.y + 20);
+      if (!this.titleBackdrop) {
+        ctx.fillStyle = '#8ef7ee';
+        ctx.font = 'bold 10px "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        const label = getLang() === 'en' ? (v.ridge ? 'Ridge vent · O₂' : 'O₂ Bubble Vent') : (v.ridge ? '石脊气眼 · 补氧' : '古泉气眼 · 补氧');
+        ctx.fillText(label, v.x, v.y + 20);
+      }
       ctx.restore();
     }
 
@@ -3710,7 +3744,7 @@ export class ActionEngine {
         const sh = sw * (steleImg.naturalHeight / steleImg.naturalWidth);
         ctx.drawImage(steleImg, -sw * 0.5, -sh * 0.65, sw, sh);
       }
-      if (this._nearFocus(st.x, st.y) || st.discovered) {
+      if (!this.titleBackdrop && (this._nearFocus(st.x, st.y) || st.discovered)) {
         const isEn = getLang() === 'en';
         ctx.fillStyle = st.discovered ? '#ffe294' : '#d8f4f0';
         ctx.font = 'bold 10px "PingFang SC", sans-serif';
@@ -3880,7 +3914,7 @@ export class ActionEngine {
     ctx.beginPath();
     ctx.arc(bx, wy + 24, 105, 0, Math.PI * 2);
     ctx.fill();
-    if (this.diver.carry.length > 0) {
+    if (this.diver.carry.length > 0 && !this._isCarryingLifeline()) {
       ctx.fillStyle = '#ffe594';
       ctx.font = 'bold 12px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
@@ -3956,13 +3990,17 @@ export class ActionEngine {
       ctx.arc(tx, ty, radius, 0, Math.PI * 2);
       ctx.stroke();
     } else if (this.hooks.length === 0) {
-      const len = this.charging ? 260 : 170;
-      ctx.strokeStyle = this.charging && this.charge >= 0.72 ? 'rgba(255, 214, 102, 0.92)' : 'rgba(255, 228, 156, 0.42)';
+      const { angle, distance } = this._getHarpoonAim();
+      const charged = this.charging && this.charge >= 0.72;
+      const range = charged ? CHARGED_HARPOON_RANGE : HARPOON_RANGE;
+      // Extend the short guide only when aimed at an actual target.
+      const len = Math.min(distance || (charged ? 260 : 170), range);
+      ctx.strokeStyle = charged ? 'rgba(255, 214, 102, 0.92)' : 'rgba(255, 228, 156, 0.42)';
       ctx.lineWidth = this.charging ? 2.6 : 1.5;
       ctx.setLineDash([8, 6]);
       ctx.beginPath();
       ctx.moveTo(d.x, d.y);
-      ctx.lineTo(d.x + Math.cos(d.aimAngle) * len, d.y + Math.sin(d.aimAngle) * len);
+      ctx.lineTo(d.x + Math.cos(angle) * len, d.y + Math.sin(angle) * len);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -4075,9 +4113,15 @@ export class ActionEngine {
     // v88 首夜前 14 秒零门槛幽灵按键引导（做出对应操作自动推进消散）
     if (this.day === 1 && this.ghostHint && this.ghostHint.timer > 0 && !(this.ghostHint.moved && this.ghostHint.fired && this.ghostHint.sonared)) {
       const isEn = getLang() === 'en';
+      const tap = this.weapon === 'net'
+        ? (isEn ? 'Tap the water to cast' : '轻点水域撒网')
+        : (isEn ? 'Tap a target · hold to charge' : '轻点目标，长按可蓄力');
+      const click = this.weapon === 'net'
+        ? (isEn ? 'Click the water to cast' : '点击水域撒网')
+        : (isEn ? 'Click to catch · hold to charge' : '点击捕捞，长按可蓄力');
       const hints = this.touchUi
-        ? (isEn ? ['Drag to swim', 'Tap a target · hold to charge', 'Tap Sonar to find clues'] : ['拖动水面下方潜游', '轻点目标，长按可蓄力', '点声呐找线索'])
-        : (isEn ? ['WASD · Swim', 'Click to catch · hold to charge', 'F · Jade Sonar'] : ['WASD 潜游', '点击捕捞，长按可蓄力', 'F · 青玉声呐']);
+        ? [isEn ? 'Drag to swim' : '拖动水面下方潜游', tap, isEn ? 'Tap Sonar to find clues' : '点声呐找线索']
+        : [isEn ? 'WASD · Swim' : 'WASD 潜游', click, isEn ? 'F · Jade Sonar' : 'F · 青玉声呐'];
       const hintTxt = !this.ghostHint.moved ? hints[0] : !this.ghostHint.fired ? hints[1] : hints[2];
       const ha = Math.min(0.88, this.ghostHint.timer * 0.45);
       ctx.save();
@@ -4154,6 +4198,7 @@ export class ActionEngine {
 
   // 顶级美术去噪原则：仅在林川靠近或提灯/鼠标瞄准扫过时浮现物品名与估价，告别满屏浮字！
   _nearFocus(x, y) {
+    if (this.titleBackdrop) return false;
     const dDiver = Math.hypot(this.diver.x - x, this.diver.y - y);
     const dMouse = Math.hypot(this.mouse.x - x, this.mouse.y + this.cameraY - y);
     return dDiver < 195 || dMouse < 125;
@@ -4690,7 +4735,7 @@ export class ActionEngine {
       ctx.stroke();
     }
     ctx.restore();
-    if (!e.caught) {
+    if (!this.titleBackdrop && !e.caught) {
       labels.push({
         text: getLang() === 'en' ? (lifeline ? 'Severed lifeline' : 'Case evidence') : e.name,
         x: e.x, y: e.y + bob - (lifeline ? 33 : 58), away: -1, keyEvidence: true,
@@ -4770,7 +4815,7 @@ export class ActionEngine {
       ctx.fill();
       ctx.stroke();
     }
-    if (this._nearFocus(e.x, e.y) || !e.rung) {
+    if (!this.titleBackdrop && (this._nearFocus(e.x, e.y) || !e.rung)) {
       ctx.fillStyle = '#ffe694';
       ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';

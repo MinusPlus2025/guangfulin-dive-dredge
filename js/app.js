@@ -1,9 +1,9 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89&rev=a8575398c0';
-import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding, getAct1OpeningLine, getAct2OpeningLine, MIRROR_CLUE_CALLOUT } from './story.js?v=105&rev=bf6e4ac8d3';
-import { ActionEngine } from './engine.js?v=105&rev=6beefd7aa5';
-import { DredgeAudio } from './audio.js?v=105&rev=a64d3a18af';
-import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97&rev=b434598a61';
+import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding, getAct1OpeningLine, getAct2OpeningLine, MIRROR_CLUE_CALLOUT } from './story.js?v=105&rev=a475d7462d';
+import { ActionEngine } from './engine.js?v=105&rev=865c66a5ac';
+import { DredgeAudio } from './audio.js?v=105&rev=08c52c9b2c';
+import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, SCENE_HISTORY_EN, GUIDE_ZH, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97&rev=dfee82633d';
 
 const $ = (id) => document.getElementById(id);
 const storyTerms = /(\d[\d,]*[ \u00a0]?(?:两|米|秒|Ag)|断刃救生铁索|断刃救生索|旧救生索|大仓桥墩|广富林|四鳃鲈|秀野石脊|走私旧案|云间夜泊船歌)/gu;
@@ -57,6 +57,7 @@ function updateMusicBtn() {
 function applyLanguage() {
   const lang = getLang();
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  $('gameCanvas').setAttribute('aria-label', lang === 'en' ? 'Underwater play area' : '水下操作区');
   const touch = matchMedia('(pointer: coarse)').matches;
   document.body.classList.toggle('lang-en', lang === 'en');
   document.title = t('docTitle');
@@ -76,9 +77,14 @@ function applyLanguage() {
   setTxt('.title-kicker', t('titleKicker'));
   setTxt('.cinema-logo', t('titleLogo'));
   setHtml('.cinema-tagline', t('titleTagline'));
-  const castSpans = document.querySelectorAll('.cinema-cast .cast-mini span');
   const castLabels = t('cast');
-  castSpans.forEach((sp, i) => { if (castLabels[i]) sp.textContent = castLabels[i]; });
+  const cast = document.querySelector('.cinema-cast');
+  cast.setAttribute('aria-label', lang === 'en' ? 'Main characters' : '主要人物');
+  cast.querySelectorAll('.cast-caption').forEach((caption, i) => {
+    const [name, role] = castLabels[i].split(' · ');
+    caption.querySelector('strong').textContent = name;
+    caption.querySelector('span').textContent = role;
+  });
   setTxt('.cinema-boat-pill label', t('boatLabel'));
   setTxt('#btnStart', t('startBtn'));
   setTxt('.brand-tag', t('brandTag'));
@@ -103,21 +109,6 @@ function applyLanguage() {
   setTxt('#guideOverlay .kicker', t('guideKicker'));
   setTxt('#guideOverlay h2', t('guideTitle'));
   setTxt('#btnCloseGuide', t('guideClose'));
-  const GUIDE_ZH = {
-    keycaps: [
-      ['WASD + 左键', '自由潜游 · 360° 鱼叉', '潜入 48m 广富林深渊，长按左键 0.4s 蓄力撬明代官匣、引爆暗雷'],
-      ['空格 / 右键', '无敌冲刺闪避', '零前摇水下疾冲，穿过暗船探照灯与四鳃鲈皇红线扑杀后绕后暴击'],
-      ['Q / E / F', '撒网 · 慢镜 · 青玉声呐', 'Q 撒网群捕，E 凝神慢镜，F 青玉声呐标出深渊重宝与旧案铁证！'],
-    ],
-    chips: [
-      '<b>🔍 旧案铁证：</b>四大水域各藏 1 件关键证物，集齐 3 件解锁隐藏真结局 S',
-      '<b>💣 走私暗雷：</b>勿直接触碰！长按蓄力鱼叉或无敌冲刺可引爆震晕鱼群 ×1.8',
-      '<b>🏮 荷花河灯 / 气眼：</b>触碰或捕获立即补氧 +5 秒，深潜续航必备',
-      '<b>🔔 水师铜锣：</b>击响震波惊晕鱼群并翻倍估价，连击触发五声音阶玉磬',
-      '<b>🐟 巨型四鳃鲈皇：</b>冲刺躲过红线扑杀，趁鎏金弱点准星暴击必爆玉琮',
-      '<b>⌨ 快捷按键：</b>J 开关志略 · M 静音 · Esc 关弹窗 · 游回乌篷船底满载卸货',
-    ],
-  };
   const gData = lang === 'en' ? GUIDE_EN : GUIDE_ZH;
   const touchKeycaps = lang === 'en' ? [
     ['Drag / Tap', 'Swim & use the harpoon', 'Drag to swim. Tap a target to fire or hold on it to charge.'],
@@ -185,57 +176,33 @@ function renderVNLine() {
   }
   const ch = CHARACTERS[line.speaker] || CHARACTERS.linchuan;
   audio.stopVoice();
-  // 第三幕顾清远反目瞬间触发震天大锣悬疑重音 + 真人感冷笑配音！
+  // 第三幕反目台词与已有对白音轨共用这一节拍。
   if (vnState.act === ACTS[3] && ch.id === 'guqingyuan' && vnState.idx === 2) {
     audio.playStoryStinger('betrayal');
     audio.playVoice('gu', 0.82);
   }
   $('vnPortrait').src = ch.avatar;
   const chEn = isEn ? CHARACTERS_EN[ch.id] : null;
+  const revealed = vnState.act === ACTS[4] || (vnState.act === ACTS[3] && vnState.idx >= 2);
+  const speaker = chEn || ch;
   $('vnSpeaker').textContent = chEn ? chEn.name : ch.name;
   $('vnSpeaker').style.color = ch.color;
-  $('vnRole').textContent = chEn ? chEn.role : ch.role;
-  const actKey = Object.keys(ACTS).find((k) => ACTS[k] === vnState.act);
-  const enLines = isEn && actKey ? ACTS_EN[actKey] : null;
-  renderReadingCopy($('vnText'), openingLine?.text || (isEn ? line.textEn || enLines?.[vnState.idx] : null) || line.text);
+  $('vnRole').textContent = (revealed && speaker.revealedRole) || speaker.role;
+  renderReadingCopy($('vnText'), openingLine?.text || (isEn ? line.textEn : null) || line.text);
 
   const chBox = $('vnChoices');
   const nextRow = $('vnNextRow');
-  const CHOICES_EN = {
-    2: {
-      optA: {
-        label: '[Guard Heritage] Catalog every relic & confront the mastermind! (All Silver +15%)',
-        bonusText: 'You grip your grandfather’s harpoon—swearing every Songjiang treasure will stay in the Guangfulin Museum!',
-      },
-      optB: {
-        label: '[Merchant Path] Leverage Su Wanqing’s trade routes for a faster hull! (+380 Ag now)',
-        bonusText: 'Su Wanqing hands you Cangcheng silver notes: "Bigger hull, bigger voice—bring back a full haul tonight!"',
-      },
-    },
-    3: {
-      optA: {
-        label: '[Save the Roots] Join Curator Chen to rescue the Liangzhu Jade Cong first! (All Silver +15%)',
-        bonusText: 'Curator Chen smiles through tears: "Just like your grandfather Lin Yuanzhou—dive now!"',
-      },
-      optB: {
-        label: '[Cut His Supply] Pry open Gu Qingyuan’s sunken silver coffers first! (+380 Ag now)',
-        bonusText: 'Old Shen slaps the rail: "Starve his smuggling funds—let’s see how he charters a barge out of Huangpu!"',
-      },
-    },
-  };
 
   if (line.choice) {
     nextRow.classList.add('hidden');
     chBox.classList.remove('hidden');
     chBox.innerHTML = '';
-    const chEnAct = isEn && actKey ? CHOICES_EN[actKey] : null;
     for (const key of ['optA', 'optB']) {
       const opt = line.choice[key];
-      const optEn = chEnAct ? chEnAct[key] : null;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'vn-choice-btn';
-      b.textContent = optEn ? optEn.label : opt.label;
+      b.textContent = isEn ? opt.labelEn : opt.label;
       b.addEventListener('click', () => {
         storyPath = opt.path;
         if (opt.path === 'guardian') {
@@ -247,7 +214,7 @@ function renderVNLine() {
         audio.playStoryStinger(opt.path);
         chBox.classList.add('hidden');
         nextRow.classList.remove('hidden');
-        renderReadingCopy($('vnText'), optEn ? optEn.bonusText : opt.bonusText);
+        renderReadingCopy($('vnText'), isEn ? opt.bonusTextEn : opt.bonusText);
         $('btnNextVN').textContent = t('vnStartDive');
         $('btnNextVN').focus({ preventScroll: true });
       });
@@ -287,7 +254,7 @@ function closeVN() {
 }
 
 let calloutTimer = null;
-function showLiveCallout(speakerId, text, histTag = '') {
+function showLiveCallout(speakerId, text, histTag = '', context = '') {
   const ch = CHARACTERS[speakerId] || CHARACTERS.linchuan;
   const isEn = getLang() === 'en';
   const chEn = isEn ? CHARACTERS_EN[ch.id] : null;
@@ -297,6 +264,7 @@ function showLiveCallout(speakerId, text, histTag = '') {
   $('lcHistTag').textContent = histTag || (chEn ? chEn.role : ch.role);
   renderReadingCopy($('lcText'), text);
   const box = $('liveCallout');
+  box.dataset.context = context;
   box.classList.remove('hidden');
   box.style.animation = 'none';
   void box.offsetWidth;
@@ -349,7 +317,7 @@ function showRelicToast(relicId) {
   const rh = RELIC_HISTORY_CALLOUTS[relicId];
   if (isFirst && engine.day === 1 && relicId === 'mirror') {
     const hint = MIRROR_CLUE_CALLOUT;
-    showLiveCallout(hint.speaker, isEn ? hint.en : hint.zh, isEn ? 'Mark on the mirror' : '镜背暗记');
+    showLiveCallout(hint.speaker, isEn ? hint.en : hint.zh, isEn ? 'Mark on the mirror' : '镜背暗记', 'lifeline-search');
     return;
   }
   if (rh) {
@@ -365,8 +333,7 @@ const engine = new ActionEngine(canvas, audio, {
     const c = CASE_CLUES.find((x) => x.id === clueId);
     if (!c) return;
     const isEn = getLang() === 'en';
-    const line = clueId === 'clue_rope' ? getAct2OpeningLine(true, isEn) : null;
-    showLiveCallout(line?.speaker || c.speaker, line?.text || (isEn ? c.calloutEn : c.callout), isEn ? `Case Evidence (${engine.cluesFound.size}/4)` : `旧案铁证 ${engine.cluesFound.size}/4`);
+    showLiveCallout(c.speaker, isEn ? c.calloutEn : c.callout, isEn ? `Case Evidence (${engine.cluesFound.size}/4)` : `旧案铁证 ${engine.cluesFound.size}/4`);
   },
   onLiveCallout: (sp, txt) => showLiveCallout(sp, txt, getLang() === 'en' ? 'Midnight Alert' : '子时危机'),
   onNightEnd: handleNightEnd,
@@ -387,6 +354,12 @@ function renderWaterNav() {
 }
 
 function syncHud(info) {
+  const callout = $('liveCallout');
+  if (callout.dataset.context === 'lifeline-search' && engine.diver.carry.some((item) => item.evidence?.clueId === 'clue_rope')) {
+    clearTimeout(calloutTimer);
+    callout.classList.add('hidden');
+    delete callout.dataset.context;
+  }
   const isEn = getLang() === 'en';
   const wNames = t('waters');
   $('elDay').textContent = isEn ? `Night ${info.day}/${info.maxDays}` : `第 ${info.day} / ${info.maxDays} 夜`;
@@ -1091,7 +1064,7 @@ let divePanelOpener = null;
 let pausedByTabHide = false;
 
 function setDiveControlsEnabled(enabled) {
-  for (const id of ['hudTop', 'hudBottom', 'touchControls']) $(id).inert = !enabled;
+  for (const id of ['gameCanvas', 'hudTop', 'hudBottom', 'touchControls']) $(id).inert = !enabled;
 }
 
 function resumeDive() {
@@ -1149,11 +1122,11 @@ function openJournal() {
   for (const q of quests) {
     const missedLifeline = q.day === 1 && engine.day > 1 && !engine.cluesFound.has('clue_rope');
     const cls = missedLifeline ? '' : engine.day > q.day ? 'done' : engine.day === q.day ? 'active' : '';
-    const tag = missedLifeline ? (isEn ? ' · Lifeline unrecovered' : ' · 断索未交回')
-      : engine.day > q.day ? (isEn ? ' ✓ Done' : ' ✓ 已完成') : engine.day === q.day ? (isEn ? ' · Active' : ' · 进行中') : (isEn ? ' · Locked' : ' · 待解锁');
+    const tag = missedLifeline ? (isEn ? 'Lifeline unrecovered' : '断索未交回')
+      : engine.day > q.day ? (isEn ? 'Complete' : '已完成') : engine.day === q.day ? (isEn ? 'In progress' : '进行中') : (isEn ? 'Locked' : '待解锁');
     const div = document.createElement('div');
     div.className = `quest-item ${cls}`;
-    div.innerHTML = `<strong>${q.title}<span style="opacity:.75;font-weight:500">${tag}</span></strong><p>${q.desc}</p>`;
+    div.innerHTML = `<strong>${q.title}</strong><span class="quest-status">${tag}</span><p>${q.desc}</p>`;
     qBox.appendChild(div);
   }
   // v89 在手札主线栏下方追加「🔍 十二年旧案水下证物档案 (0/4)」
@@ -1167,7 +1140,13 @@ function openJournal() {
     const got = engine.cluesFound.has(c.id);
     const div = document.createElement('div');
     div.className = `quest-item ${got ? 'done' : ''}`;
-    div.innerHTML = `<strong>${got ? '✓ ' : '🔒 '}${isEn ? c.nameEn : c.name}<span style="opacity:.72;font-weight:500"> · ${c.tag}</span></strong><p>${got ? c.dossier : (isEn ? 'Hidden deep underwater — press F (Jade Sonar) to locate!' : '沉睡于对应水域深处，按 F 键开启青玉声呐即可定位打捞！')}</p>`;
+    const evidenceTag = isEn ? c.tagEn : c.tag;
+    const dossier = isEn ? c.dossierEn : c.dossier;
+    const hiddenHint = isEn ? 'Use Jade Sonar (F) to locate the evidence underwater.' : '用青玉声呐（F）定位水下证物。';
+    div.innerHTML = `<strong>${got ? '✓ ' : ''}${isEn ? c.nameEn : c.name}</strong><span class="quest-status">${evidenceTag}</span>`;
+    const note = document.createElement('p');
+    renderReadingCopy(note, got ? dossier : hiddenHint);
+    div.appendChild(note);
     qBox.appendChild(div);
   }
 
@@ -1418,8 +1397,8 @@ $('btnDockEarly').addEventListener('click', () => {
   const isEn = getLang() === 'en';
   $('returnTitle').textContent = isEn ? 'Call for an emergency return?' : '请沈伯接应归航？';
   $('returnSummary').textContent = isEn
-    ? `Shen can salvage ${preview.payout} of ${preview.cargoValue} silver from your basket.${preview.evidenceLost ? ' The lifeline will be left behind.' : ''} Swim to the boat for a full haul.`
-    : `沈伯能抢救渔篓中的 ${preview.payout} 两（原估价 ${preview.cargoValue} 两）。${preview.evidenceLost ? '断索会留在水下。' : ''}游回船底可完整交割。`;
+    ? `Shen can salvage ${preview.payout} of ${preview.cargoValue} silver from your basket.${preview.evidenceLost ? ' The case evidence will remain underwater.' : ''} Swim to the boat for a full haul.`
+    : `沈伯能抢救渔篓中的 ${preview.payout} 两（原估价 ${preview.cargoValue} 两）。${preview.evidenceLost ? '旧案证物会留在水下。' : ''}游回船底可完整交割。`;
   $('returnCancel').textContent = isEn ? 'Keep diving' : '继续潜游';
   $('returnConfirm').textContent = isEn ? 'Call Shen' : '请求接应';
   clearDiveInput();
@@ -1450,6 +1429,7 @@ const toggleLang = () => {
   audio.playHoverTick();
   setLang(getLang() === 'zh' ? 'en' : 'zh');
   applyLanguage();
+  renderTitleHallOfFame();
 };
 $('btnLang')?.addEventListener('click', toggleLang);
 $('btnTitleLang')?.addEventListener('click', toggleLang);
