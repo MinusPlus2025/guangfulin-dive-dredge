@@ -11,7 +11,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <title>广富林·沉光捕捞｜松江水下动作捕捞与肉鸽构筑</title>
   <link rel="icon" href="assets/sprites/logo_emblem.png" type="image/png" />
-  <link rel="stylesheet" href="style.css?v=105" />
+  <link rel="stylesheet" href="style.css?v=105&amp;rev=10c26d12df" />
 </head>
 <body>
   <div id="app">
@@ -155,8 +155,8 @@
         <div class="kicker title-kicker">✦ 上海之根 · 广富林水下沉城奇谈 ✦</div>
         <h1 class="cinema-logo">广富林 · 沉光捕捞</h1>
         <p class="cinema-tagline">
-          秋汛退潮，明代大仓桥与广富林四千年水下古渡重现微光。<br />
-          化身松江船匠林川，提灯深潜 48 米暗渊，在船歌与烟火间揭开十二年前祖父失踪与古玉走私旧案。
+          <span class="title-line">秋汛退去，大仓桥下露出旧河床。</span>
+          <span class="title-line">提灯入水，追查祖父失踪的真相。</span>
         </p>
         <div class="cast-strip cinema-cast">
           <div class="cast-mini"><img src="assets/char_linchuan.jpg" alt="林川" /><span>林川 · 潜渊船匠</span></div>
@@ -188,13 +188,14 @@
         <!-- 顶部极简实景横幅 -->
         <header class="dock-top-ribbon">
           <div>
-            <div class="kicker" id="elDraftKicker">✦ 第 1 夜归航 · 仓城古渡夜泊 ✦</div>
-            <h2 class="serif-title dock-scene-title">仓城夜泊 · 漫步大仓桥古渡</h2>
+            <div class="kicker" id="elDraftKicker">第 1 夜归航</div>
+            <h2 class="serif-title dock-scene-title">大仓桥夜泊</h2>
+            <p id="dockTrail" class="dock-trail"></p>
           </div>
           <div class="dock-ribbon-right">
-            <button id="btnBoatSong" type="button" class="tool-btn boat-song-btn">🎵 听沈伯唱《云间夜泊船歌》</button>
-            <span class="dock-silver-pill" id="elDraftSub">本夜斩获 0 两 · 累计 0 两</span>
-            <button type="button" class="btn-cta dock-sail-quick" data-hotspot="draft">✦ 选流派即刻启航 →</button>
+            <button id="btnBoatSong" type="button" class="tool-btn boat-song-btn">听《云间夜泊船歌》</button>
+            <span class="dock-silver-pill" id="elDraftSub">可用纹银 0 两</span>
+            <button type="button" class="btn-cta dock-sail-quick" data-hotspot="draft">选秘宝启航 →</button>
           </div>
         </header>
 
@@ -207,8 +208,8 @@
             <span class="hs-pulse amber"></span>
             <span class="hs-lantern warm">🍵</span>
             <span class="hs-sign">
-              <strong>仓城烟火 · 夜泊生活小景</strong>
-              <small id="hsLifeBadge">炭炉热酒正暖 !</small>
+              <strong>仓城夜话</strong>
+              <small id="hsLifeBadge">炭炉上温着酒</small>
             </span>
           </button>
 
@@ -225,8 +226,8 @@
             <span class="hs-pulse amber"></span>
             <span class="hs-lantern">🏮</span>
             <span class="hs-sign">
-              <strong>桥洞奇遇 · 密信灯笼</strong>
-              <small id="hsEventBadge">今夜有新奇遇 !</small>
+              <strong>桥洞密信</strong>
+              <small id="hsEventBadge">有新消息</small>
             </span>
           </button>
 
@@ -234,7 +235,7 @@
             <span class="hs-pulse"></span>
             <img src="assets/char_shenbo.jpg" alt="沈伯" class="hs-avatar" />
             <span class="hs-sign">
-              <strong>沈伯 · 船坊与特产行市</strong>
+              <strong>沈伯 · 船坊与行市</strong>
               <small id="elShopSilver">可用纹银 0 两</small>
             </span>
           </button>
@@ -243,13 +244,13 @@
             <span class="hs-pulse gold"></span>
             <img src="assets/char_linchuan.jpg" alt="林川" class="hs-avatar" />
             <span class="hs-sign gold">
-              <strong>林川 · 掌舵选流派启航 ⛵</strong>
-              <small>三选一秘宝 · 驶入下一夜</small>
+              <strong>林川 · 下一夜</strong>
+              <small>挑一件秘宝</small>
             </span>
           </button>
         </div>
 
-        <div class="dock-scene-hint">点击实景码头上的人物或灯笼即可互动：赴苏晚晴夜宴、探桥洞奇遇、找沈伯换船倒货，或点「林川」选流派起航</div>
+        <div class="dock-scene-hint">点选人物或灯笼，查看码头活动。</div>
 
         <!-- 实景交互浮窗（点击任意人物/灯笼在场景内轻盈展开，关闭即回码头全景） -->
         <div id="dockDrawer" class="dock-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="ddTitle">
@@ -258,7 +259,7 @@
               <img id="ddAvatar" src="assets/char_suwanqing.jpg" alt="" class="dd-avatar" />
               <div>
                 <h3 id="ddTitle">苏晚晴 · 秀野夜宴</h3>
-                <p id="ddQuote">“趁刚出水还活蹦乱跳，把今夜的松江四鳃鲈和古物摆上雅宴吧！”</p>
+                <p id="ddQuote">“鱼能入席，古物能布展。”</p>
               </div>
             </div>
             <button id="btnCloseDrawer" type="button" class="tool-btn">回到码头 ✕</button>
@@ -267,7 +268,7 @@
           <div id="dockDrawerBody" class="dock-drawer-body">
             <div id="paneLife" class="drawer-pane hidden">
               <div class="dilemma-stage">
-                <div id="lifeTitle" class="dl-title">🍵 大仓桥头 · 一碗热黄酒与葱油面</div>
+                <p id="lifeReaction" class="story-reaction hidden"></p>
                 <p id="lifeDesc" class="dl-desc"></p>
                 <div id="lifeActions" class="dl-actions"></div>
                 <div id="lifeResult" class="dl-result hidden"></div>
@@ -290,11 +291,11 @@
             <div id="paneShipyard" class="drawer-pane hidden">
               <div class="shipyard-split">
                 <div>
-                  <div id="lblShipyardBoats" class="mini-label">⛵ 换购松江名船 &amp; 捕捞神兵</div>
+                  <div id="lblShipyardBoats" class="mini-label">船只与捕捞装备</div>
                   <div id="shipyardGrid" class="spatial-card-row compact"></div>
                 </div>
                 <div>
-                  <div class="mini-label"><span id="lblShipyardMarket">📦 仓城特产行情</span> · <span id="elMarketHint">行情波动中</span></div>
+                  <div class="mini-label"><span id="lblShipyardMarket">仓城特产行情</span> · <span id="elMarketHint">行情波动中</span></div>
                   <div id="marketGrid" class="spatial-card-row compact"></div>
                 </div>
               </div>
@@ -414,6 +415,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="js/app.js?v=105"></script>
+    <script type="module" src="js/app.js?v=105&amp;rev=0fddfb308c"></script>
 </body>
 </html>

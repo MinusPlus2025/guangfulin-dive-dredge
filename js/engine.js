@@ -5,9 +5,45 @@
 // - Q 键：抛出江南撒网群捕四鳃鲈与补氧荷花河灯；E 键：凝神慢镜精准狙击弱点
 // - 戴夫式氧气 & 渔篓撤离循环：深水打捞装满渔篓，游回水面乌篷船瞬间倾泻变现 + 补满氧气！
 
-import { WATERS, RELICS, BOATS } from './roguelike.js?v=89';
-import { CASE_CLUES } from './story.js?v=105';
-import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97';
+import { WATERS, RELICS, BOATS } from './roguelike.js?v=89&rev=7d8b24ac0b';
+import { CASE_CLUES } from './story.js?v=105&rev=bf6e4ac8d3';
+import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97&rev=b434598a61';
+
+const NIGHT_LOCATIONS_EN = ['Dacang Bridge', 'Xiuye Rapids', 'Guangfulin Ruins', 'Sheshan Star Abyss'];
+const DIVE_NOTICES = {
+  vortex: {
+    tone: 'danger',
+    zh: ['子时暗流漩涡', '鱼群与文物向涡心汇聚'],
+    en: ['Midnight vortex', 'Fish and relics drift toward the center'],
+  },
+  chests: {
+    tone: 'scene',
+    zh: ['暗潮掀开沉船', '深水现出三只明代官银箱'],
+    en: ['The tide uncovers a wreck', 'Three Ming silver chests in deep water'],
+  },
+  anchor: {
+    tone: 'danger',
+    zh: ['走私船重锚坠落', '冲刺闪避，留意露出的玉琮'],
+    en: ['Smugglers dropped an anchor', 'Dash to safety, then look for the jade cong'],
+  },
+  lanterns: {
+    tone: 'scene',
+    zh: ['大仓桥放河灯', '五盏河灯顺水漂来，可补氧并延长航时'],
+    en: ['Lanterns from Dacang Bridge', 'Five drifting lanterns restore air and time'],
+  },
+  storm: {
+    tone: 'scene',
+    zh: ['松江秋汛雷雨', '黄金四鳃鲈王涌入中层水域'],
+    en: ['Autumn thunder over Songjiang', 'Golden perch gather in midwater'],
+  },
+};
+
+const NOTICE_INK = {
+  chapter: { title: '#fff2da', detail: '#e8d6b0', rule: 'rgba(226, 189, 118, 0.76)' },
+  scene: { title: '#f7e7c4', detail: '#bed8d2', rule: 'rgba(181, 153, 103, 0.68)' },
+  depth: { title: '#d9ede8', detail: '#bdd3cf', rule: 'rgba(132, 180, 171, 0.65)' },
+  danger: { title: '#ffd2c2', detail: '#ffe4d8', rule: 'rgba(239, 124, 103, 0.82)' },
+};
 
 export class ActionEngine {
   constructor(canvas, audio, callbacks) {
@@ -131,7 +167,7 @@ export class ActionEngine {
 
     this.activeEvent = null;
     this.eventTriggered = false;
-    this.eventBanner = { text: '', timer: 0 };
+    this.eventBanner = { id: '', timer: 0 };
     this.depthZonesReached = new Set();
     this.depthBanner = { title: '', sub: '', timer: 0 };
     this.o2BeatCd = 0;
@@ -349,7 +385,7 @@ export class ActionEngine {
     this.nightBag = { perch: 0, kingPerch: 0, wine: 0, mirror: 0, pottery: 0, scroll: 0, yucong: 0 };
     this.activeEvent = null;
     this.eventTriggered = false;
-    this.eventBanner = { text: '', timer: 0 };
+    this.eventBanner = { id: '', timer: 0 };
     this.depthZonesReached = new Set();
     this.depthBanner = { title: '', sub: '', timer: 0 };
     this.o2BeatCd = 0;
@@ -360,19 +396,15 @@ export class ActionEngine {
     this.fallingAnchor = null;
 
     // 每夜随机抽取松江真实天象/潮汛变量（大幅提升重玩度与场景视觉差异！）
-    const isEn = getLang() === 'en';
     const weathers = [
-      { id: 'moon', name: isEn ? 'Autumn Moon Tide' : '秋汛明月潮', desc: isEn ? 'Clear moonlit waters · Active perch' : '月色清朗 · 四鳃鲈群聚', currentVx: 0, goldMult: 1.0, extraRelics: 0, extraKings: 1 },
-      { id: 'rain', name: isEn ? 'Plum Rain Rapids' : '江南梅雨急流', desc: isEn ? 'Current drift · +2 unearthed relics' : '斜雨暗流推力 · 冲出额外古物 +2', currentVx: (Math.random() > 0.5 ? 1 : -1) * 58, goldMult: 1.1, extraRelics: 2, extraKings: 0 },
-      { id: 'fog',  name: isEn ? 'Midnight Mist' : '子夜烟波大雾', desc: isEn ? 'Dense fog · All loot ×1.25' : '浓雾增险 · 全水域估价 ×1.25', currentVx: 0, goldMult: 1.25, extraRelics: 1, extraKings: 0 },
-      { id: 'frost', name: isEn ? 'Frost Harvest Tide' : '霜降丰渔汛', desc: isEn ? 'Peak Songjiang perch · +3 Golden Kings' : '《松江府志》鲈肥时节 · 黄金鲈王 +3', currentVx: (Math.random() > 0.5 ? 1 : -1) * 28, goldMult: 1.12, extraRelics: 0, extraKings: 3 },
+      { id: 'moon', name: '秋汛明月潮', nameEn: 'Autumn Moon Tide', currentVx: 0, goldMult: 1.0, extraRelics: 0, extraKings: 1 },
+      { id: 'rain', name: '江南梅雨急流', nameEn: 'Plum Rain Rapids', currentVx: (Math.random() > 0.5 ? 1 : -1) * 58, goldMult: 1.1, extraRelics: 2, extraKings: 0 },
+      { id: 'fog',  name: '子夜烟波大雾', nameEn: 'Midnight Mist', currentVx: 0, goldMult: 1.25, extraRelics: 1, extraKings: 0 },
+      { id: 'frost', name: '霜降丰渔汛', nameEn: 'Frost Harvest Tide', currentVx: (Math.random() > 0.5 ? 1 : -1) * 28, goldMult: 1.12, extraRelics: 0, extraKings: 3 },
     ];
     this.weather = this.day === 1 ? weathers[0] : weathers[(this.day - 1 + Math.floor(Math.random() * weathers.length)) % weathers.length];
     if (this.day > 1) {
-      this.eventBanner = {
-        text: isEn ? `Tonight’s tide · ${this.weather.name}` : `今夜天象 · ${this.weather.name}`,
-        timer: 4.2,
-      };
+      this.eventBanner = { id: 'tide', timer: 4.2 };
     }
     // 《对马岛之魂》式入场电影水墨景题卡（3.4 秒优雅淡入淡出）
     this.sceneTitleCard = { title: WATERS[this.waterIdx].name, sub: WATERS[this.waterIdx].subtitle, timer: 3.4, max: 3.4 };
@@ -777,12 +809,6 @@ export class ActionEngine {
   _spawnBoss() {
     this.bossSpawned = true;
     this.bossBannerTimer = 4.0;
-    const isEn = getLang() === 'en';
-    this.depthBanner = {
-      title: isEn ? '👑 XIUYE ABYSSAL PERCH KING 👑' : '👑 秀野巨型四鳃鲈皇 · 现身深渊 👑',
-      sub: isEn ? 'Dash past crimson lunge, then counter-strike its golden weak spot!' : '空格冲刺闪避红线扑杀，趁力竭破绽蓄力暴击！',
-      timer: 4.0,
-    };
     const fromLeft = Math.random() > 0.5;
     this.boss = {
       x: fromLeft ? 90 : this.w - 90,
@@ -800,7 +826,6 @@ export class ActionEngine {
     };
     this.audio.playSynergy();
     this.shake = 12;
-    this.spawnPopup(this.diver.x, this.diver.y - 70, '⚠ 秀野巨型四鳃鲈皇现身！空格冲刺躲扑杀！', '#ff8c52', 23);
   }
 
   _triggerRandomEvent() {
@@ -814,7 +839,7 @@ export class ActionEngine {
         y: this.waterY + (this.worldH - this.waterY) * 0.45,
         r: 190,
       };
-      this.eventBanner = { text: '🌪 子时暗流漩涡！鱼群与文物向涡心汇聚！', timer: 4.0 };
+      this.eventBanner = { id: 'vortex', timer: 4.0 };
       if (this.cb.onLiveCallout) this.cb.onLiveCallout('shenbo', '小心！仓城暗流起漩涡了，按空格冲刺脱身，顺手撒网捞鱼！');
     } else if (roll < 0.44) {
       this.activeEvent = { kind: 'chests', timer: 12 };
@@ -833,12 +858,12 @@ export class ActionEngine {
           caught: false,
         });
       }
-      this.eventBanner = { text: '🧧 暗潮掀翻明代漕运沉船！深水现出 3 只官银箱！', timer: 4.0 };
+      this.eventBanner = { id: 'chests', timer: 4.0 };
       if (this.cb.onLiveCallout) this.cb.onLiveCallout('suwanqing', '林小哥！底泥掀出三只明代官银箱，快潜下去捞满回船！');
     } else if (roll < 0.64) {
       // 新增意外 4：顾清远走私船抛下生锈铁锚砸向深渊，砸起淤泥露出稀世玉琮！
       this.fallingAnchor = { x: Math.max(140, Math.min(this.w - 140, this.diver.x + (Math.random() - 0.5) * 140)), y: this.waterY - 20, vy: 340, landed: false, timer: 7.5 };
-      this.eventBanner = { text: '⚓ 突发意外：走私暗船抛锚砸向深渊！闪避重锚并抢捞震出的玉琮！', timer: 4.2 };
+      this.eventBanner = { id: 'anchor', timer: 4.2 };
       if (this.cb.onLiveCallout) this.cb.onLiveCallout('guqingyuan', '哼，想在我眼皮底下捞宝？先接住这门铁锚再说！');
     } else if (roll < 0.82) {
       // 新增意外 5：大仓桥百姓放河灯祈福，5 盏荷花河灯飘落续航拉满！
@@ -857,7 +882,7 @@ export class ActionEngine {
           caught: false,
         });
       }
-      this.eventBanner = { text: '🏮 仓城放河灯祈福夜！5 盏荷花河灯顺水飘来，航时与氧气大补！', timer: 4.2 };
+      this.eventBanner = { id: 'lanterns', timer: 4.2 };
       if (this.cb.onLiveCallout) this.cb.onLiveCallout('suwanqing', '听！大仓桥上百姓放河灯祈福了，顺手捞几盏补足氧气！');
     } else {
       this.activeEvent = { kind: 'storm', timer: 10 };
@@ -880,7 +905,7 @@ export class ActionEngine {
           caught: false,
         });
       }
-      this.eventBanner = { text: '⚡ 松江秋汛雷雨！黄金四鳃鲈王成群跃入中层！', timer: 4.0 };
+      this.eventBanner = { id: 'storm', timer: 4.0 };
       if (this.cb.onLiveCallout) this.cb.onLiveCallout('linchuan', '雷雨来了，正是四鳃鲈王活跃的时辰！准备鱼叉与撒网！');
     }
     this.audio.playSynergy();
@@ -3297,32 +3322,6 @@ export class ActionEngine {
     }
     ctx.restore();
 
-    // v80 深度地标电影级鎏金浮现条（严格避让开场夜幕标题，永不重叠！）
-    const titleBusy = !this.compactHud && this.sceneTitleCard && this.sceneTitleCard.timer > 0.25;
-    if (this.depthBanner && this.depthBanner.timer > 0 && !titleBusy && !this.compactHud) {
-      const a = Math.min(1, this.depthBanner.timer * 1.4, (2.7 - this.depthBanner.timer + 0.35) * 2.2);
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, a));
-      const by = 114;
-      const lg = ctx.createLinearGradient(W * 0.5 - 210, by, W * 0.5 + 210, by);
-      lg.addColorStop(0, 'rgba(246, 209, 126, 0)');
-      lg.addColorStop(0.5, 'rgba(246, 209, 126, 0.72)');
-      lg.addColorStop(1, 'rgba(246, 209, 126, 0)');
-      ctx.fillStyle = lg;
-      ctx.fillRect(W * 0.5 - 210, by + 16, 420, 1.5);
-      ctx.textAlign = 'center';
-      ctx.font = '800 22px "Songti SC", "STSong", serif';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(4, 10, 16, 0.86)';
-      ctx.strokeText(`✦  ${this.depthBanner.title}  ✦`, W * 0.5, by + 6);
-      ctx.fillStyle = '#f8dea0';
-      ctx.fillText(`✦  ${this.depthBanner.title}  ✦`, W * 0.5, by + 6);
-      ctx.font = '500 13px "PingFang SC", sans-serif';
-      ctx.fillStyle = 'rgba(182, 240, 232, 0.92)';
-      ctx.fillText(this.depthBanner.sub, W * 0.5, by + 35);
-      ctx.restore();
-    }
-
     // 低氧心跳红晕警报 (< 28% O₂)
     const o2Ratio = this.diver.o2 / this.diver.maxO2;
     if (this.running && o2Ratio < 0.28) {
@@ -3372,105 +3371,150 @@ export class ActionEngine {
       ctx.restore();
     }
 
-    // 《对马岛之魂 / 黑神话》式电影场景题卡（仅在实机潜游中显示，不干扰开场标题！）
-    if (this.running && titleBusy) {
-      const sc = this.sceneTitleCard;
-      const p = sc.timer / sc.max;
-      const alpha = p > 0.8 ? (1 - p) / 0.2 : p < 0.28 ? p / 0.28 : 1;
-      const isEn = getLang() === 'en';
-      const enWaters = ['Dacang Bridge', 'Xiuye Rapids', 'Guangfulin Ruins', 'Sheshan Star Abyss'];
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fff5dc';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-      ctx.shadowBlur = 16;
-      ctx.font = '900 34px "Songti SC", "STSong", serif';
-      ctx.fillText(isEn ? `NIGHT ${this.day} · ${enWaters[this.waterIdx] || sc.title}` : `第 ${this.day} 夜 · ${sc.title}`, W * 0.5, 162);
-      ctx.fillStyle = '#ffd984';
-      ctx.font = '600 13px "PingFang SC", sans-serif';
-      if (!isEn) ctx.fillText(sc.sub, W * 0.5, 186);
-      ctx.restore();
-    }
-
-    // 突发事件 / Boss 横幅（仅在实机潜游中显示！）
-    const isEnHud = getLang() === 'en';
-    const bannerText = !this.running ? '' : this.bossBannerTimer > 0
-      ? (isEnHud ? 'Perch King · Dash through the charge, strike after' : '四鳃鲈皇现身 · 躲开扑杀，再打破绽')
-      : this.eventBanner.timer > 0 && (!this.compactHud || this.eventTriggered) ? this.eventBanner.text : '';
-    if (bannerText) {
-      ctx.save();
-      const bw = Math.min(680, W - 40);
-      const bx = (W - bw) * 0.5;
-      const by = this.compactHud ? (this.hudInset || 88) + 8 : 82;
-      ctx.fillStyle = 'rgba(18, 12, 8, 0.9)';
-      ctx.strokeStyle = '#ffcf6b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, 42, 10);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#ffebc2';
-      ctx.font = '800 15px "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(bannerText, W * 0.5, by + 26, bw - 22);
-      ctx.restore();
-    }
-    // v99 广富林千年古钟「文脉护体（10s 无限氧气）」顶部流金倒计时徽章
-    if (this.running && this.bellBlessTimer > 0) {
-      ctx.save();
-      const txt = isEnHud
-        ? `🔔 ANCIENT BELL BLESSING · INFINITE O₂ ${this.bellBlessTimer.toFixed(1)}s`
-        : `🔔 千年古钟 · 文脉护体（无限氧气 ${this.bellBlessTimer.toFixed(1)}s）`;
-      ctx.font = 'bold 13px "PingFang SC", sans-serif';
-      const tw = ctx.measureText(txt).width + 32;
-      ctx.fillStyle = 'rgba(42, 28, 8, 0.88)';
-      ctx.strokeStyle = '#ffe078';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      const by = this.compactHud ? (this.hudInset || 88) + (bannerText ? 58 : 8) : 102;
-      ctx.roundRect((W - tw) * 0.5, by, tw, 30, 999);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fff0b2';
-      ctx.textAlign = 'center';
-      ctx.fillText(txt, W * 0.5, by + 20);
-      ctx.restore();
-    }
-
-    // 右侧极简深渊声呐纵尺（0m 乌篷船 → 48m 深渊，一眼定位气眼、官匣与巨鲈皇！）
+    ctx.restore(); // 界面题签不随场景的击中震动或镜头缩放移动。
     if (this.running) {
+      this._drawDiveNotices(ctx);
       this._drawDepthSonar(ctx, W, H);
-      // 当林川深潜且渔篓装满或氧气 < 38% 时，在屏幕顶部浮现直觉返船导引标！
-      const depthM = Math.max(0, Math.round(((this.diver.y - this.waterY) / (this.worldH - this.waterY)) * 48));
-      const o2Pct = this.diver.o2 / this.diver.maxO2;
-      if (this.cameraY > 140 && (this.diver.carry.length >= this.diver.carryMax || o2Pct < 0.38)) {
-        const bx = Math.max(120, Math.min(W - 120, this.boat.x));
-        const bob = Math.sin(this.time * 7) * 4;
-        ctx.save();
-        ctx.fillStyle = o2Pct < 0.38 ? 'rgba(150, 26, 20, 0.88)' : 'rgba(92, 62, 16, 0.88)';
-        ctx.strokeStyle = o2Pct < 0.38 ? '#ff7c66' : '#ffe08a';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.roundRect(bx - 96, 68 + bob, 192, 28, 999);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#fff5dc';
-        ctx.font = 'bold 12px "PingFang SC", sans-serif';
-        ctx.textAlign = 'center';
-        const isEn = getLang() === 'en';
-        ctx.fillText(
-          o2Pct < 0.38
-            ? (isEn ? `▲ LOW O₂! SWIM TO BOAT (${depthM}m)` : `▲ 氧气告急！游回乌篷船 (${depthM}m)`)
-            : (isEn ? `▲ BAG FULL! BANK AT BOAT (${depthM}m)` : `▲ 渔篓已满！回船卸货变现 (${depthM}m)`),
-          bx,
-          86 + bob
-        );
-        ctx.restore();
+    }
+  }
+
+  _drawDiveNotices(ctx) {
+    const isEn = getLang() === 'en';
+    const compact = !!this.compactHud;
+    const title = this.sceneTitleCard;
+    const titleVisible = title?.timer > 0.25;
+    const banner = this.eventBanner.timer > 0 ? DIVE_NOTICES[this.eventBanner.id] : null;
+    const tideActive = this.eventBanner.id === 'tide' && this.eventBanner.timer > 0;
+    const tide = tideActive ? (isEn ? `Tonight’s tide · ${this.weather.nameEn}` : `今夜天象 · ${this.weather.name}`) : '';
+    const o2Ratio = this.diver.o2 / this.diver.maxO2;
+    const deepEnough = this.cameraY > 140;
+    const lowOxygen = deepEnough && o2Ratio < 0.38;
+    const basketFull = deepEnough && this.diver.carry.length >= this.diver.carryMax;
+    const depth = Math.max(0, Math.round((this.diver.y - this.waterY) / (this.worldH - this.waterY) * 48));
+    let top = (this.hudInset || (compact ? 88 : 62)) + (compact ? 10 : 16);
+
+    const draw = (text, options) => {
+      top += this._drawDiveNotice(ctx, top, text, options) + (compact ? 5 : 7);
+    };
+
+    if (lowOxygen) {
+      draw(
+        isEn ? `Low O₂ · Return to the boat (${depth}m)` : `氧气告急 · 游回乌篷船（${depth}m）`,
+        { tone: 'danger', boatCue: true }
+      );
+    }
+
+    if (this.bossBannerTimer > 0) {
+      draw(
+        isEn ? 'The Xiuye Perch King emerges' : '秀野巨型四鳃鲈皇现身',
+        {
+          tone: 'danger',
+          detail: isEn ? 'Dash past its charge; strike when it tires' : '冲刺避开扑杀，趁力竭反击',
+          alpha: Math.min(1, this.bossBannerTimer * 3),
+        }
+      );
+    } else if (banner) {
+      const [heading, detail] = isEn ? banner.en : banner.zh;
+      draw(heading, { detail, tone: banner.tone, alpha: Math.min(1, this.eventBanner.timer * 3) });
+    }
+
+    if (this.bellBlessTimer > 0) {
+      const seconds = this.bellBlessTimer.toFixed(1);
+      draw(isEn ? `Ancient bell · Unlimited O₂ ${seconds}s` : `古钟护体 · 无限氧气 ${seconds} 秒`, { tone: 'scene' });
+    } else if (basketFull && !lowOxygen) {
+      draw(
+        isEn ? `Basket full · Unload at the boat (${depth}m)` : `渔篓已满 · 返回船底卸货（${depth}m）`,
+        { tone: 'scene', boatCue: true }
+      );
+    }
+
+    if (titleVisible) {
+      const heading = isEn ? `Night ${this.day} · ${NIGHT_LOCATIONS_EN[this.waterIdx] || title.title}` : `第 ${this.day} 夜 · ${title.title}`;
+      const details = isEn || (compact && tide) ? tide : [title.sub, tide].filter(Boolean).join('　/　');
+      const progress = 1 - title.timer / title.max;
+      draw(heading, {
+        detail: details,
+        tone: 'chapter',
+        alpha: Math.max(0, Math.min(1, progress * 6, title.timer * 2)),
+      });
+    } else {
+      if (tide && !banner && this.bossBannerTimer <= 0) {
+        draw(tide, { tone: 'depth', alpha: Math.min(1, this.eventBanner.timer * 2.5) });
+      }
+      if (this.depthBanner?.timer > 0 && this.bossBannerTimer <= 0 && !lowOxygen) {
+        draw(this.depthBanner.title, {
+          detail: compact ? '' : this.depthBanner.sub,
+          tone: 'depth',
+          alpha: Math.min(1, this.depthBanner.timer * 2.5),
+        });
       }
     }
+  }
 
+  _drawDiveNotice(ctx, top, title, { detail = '', tone, alpha = 1, boatCue = false }) {
+    const compact = !!this.compactHud;
+    const chapter = tone === 'chapter';
+    const ink = NOTICE_INK[tone];
+    const titleSize = chapter ? (compact ? 23 : 31) : detail ? (compact ? 18 : 21) : (compact ? 16 : 15);
+    const labelFont = chapter || detail ? `700 ${titleSize}px "Songti SC", "STSong", Georgia, serif` : `600 ${titleSize}px "PingFang SC", sans-serif`;
+    const detailFont = `${compact ? 15 : 13}px "PingFang SC", sans-serif`;
+    const lineY = top + titleSize + (detail ? 24 : 6);
+    const height = lineY - top + 4;
+    const maxTextWidth = Math.min(560, this.w - (compact ? 88 : 112));
+
+    ctx.save();
+    ctx.font = labelFont;
+    const titleWidth = Math.min(maxTextWidth, ctx.measureText(title).width);
+    ctx.font = detailFont;
+    const detailWidth = Math.min(maxTextWidth, ctx.measureText(detail).width);
+    const inkWidth = Math.max(titleWidth, detailWidth);
+    const halfWash = inkWidth * 0.5 + (compact ? 30 : 42);
+    const edge = halfWash + (compact ? 13 : 20);
+    const x = boatCue ? Math.max(edge, Math.min(this.w - edge, this.boat.x)) : this.w * 0.5;
+
+    ctx.globalAlpha = alpha;
+    ctx.save();
+    ctx.translate(x, top + height * 0.5);
+    ctx.scale(halfWash, height * 0.72);
+    const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    wash.addColorStop(0, 'rgba(4, 13, 18, 0.91)');
+    wash.addColorStop(0.62, 'rgba(4, 13, 18, 0.67)');
+    wash.addColorStop(1, 'rgba(4, 13, 18, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0, 5, 8, 0.95)';
+    ctx.shadowBlur = 4;
+    ctx.font = labelFont;
+    ctx.fillStyle = ink.title;
+    ctx.fillText(title, x, top + titleSize * 0.57, maxTextWidth);
+    if (detail) {
+      ctx.font = detailFont;
+      ctx.fillStyle = ink.detail;
+      ctx.fillText(detail, x, top + titleSize + 10, maxTextWidth);
+    }
+    ctx.shadowBlur = 0;
+    const ruleWidth = Math.min(chapter ? 102 : 76, titleWidth * 0.5);
+    const rule = ctx.createLinearGradient(x - ruleWidth, lineY, x + ruleWidth, lineY);
+    rule.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    rule.addColorStop(0.5, ink.rule);
+    rule.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = rule;
+    ctx.fillRect(x - ruleWidth, lineY, ruleWidth * 2, 1);
+    if (boatCue) {
+      ctx.strokeStyle = ink.rule;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, top - 1);
+      ctx.lineTo(x, top - 5);
+      ctx.lineTo(x + 4, top - 1);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return height;
   }
 
   _drawVentsAndSteles(ctx) {
@@ -3552,9 +3596,10 @@ export class ActionEngine {
 
   _drawDepthSonar(ctx, W, H) {
     const x = W - 26;
-    const top = 110;
-    const bot = H - 96;
-    const len = Math.max(120, bot - top);
+    const top = Math.max(110, (this.hudInset || 0) + 26);
+    const bottomClearance = this.touchUi ? (H <= 600 ? 220 : 170) : 96;
+    const len = H - bottomClearance - top;
+    if (len < 60) return;
     const toY = (worldY) => top + Math.max(0, Math.min(1, (worldY - this.waterY) / (this.worldH - this.waterY))) * len;
 
     ctx.save();
