@@ -1,8 +1,8 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
-import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89&rev=7d8b24ac0b';
+import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89&rev=a8575398c0';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding, getAct1OpeningLine, getAct2OpeningLine, MIRROR_CLUE_CALLOUT } from './story.js?v=105&rev=bf6e4ac8d3';
-import { ActionEngine } from './engine.js?v=105&rev=8c2a53a18c';
-import { DredgeAudio } from './audio.js?v=105';
+import { ActionEngine } from './engine.js?v=105&rev=6beefd7aa5';
+import { DredgeAudio } from './audio.js?v=105&rev=a64d3a18af';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97&rev=b434598a61';
 
 const $ = (id) => document.getElementById(id);
@@ -162,6 +162,7 @@ function playActCutscene(day) {
   audio.setMode('cutscene');
   updateMusicBtn();
   engine.running = false;
+  setDiveControlsEnabled(false);
   vnState = { act, idx: 0 };
   const actEn = getLang() === 'en' ? ACT_TITLES_EN[day] : null;
   $('vnActTitle').textContent = actEn ? actEn.title : act.actTitle;
@@ -248,13 +249,18 @@ function renderVNLine() {
         nextRow.classList.remove('hidden');
         renderReadingCopy($('vnText'), optEn ? optEn.bonusText : opt.bonusText);
         $('btnNextVN').textContent = t('vnStartDive');
+        $('btnNextVN').focus({ preventScroll: true });
       });
       chBox.appendChild(b);
     }
+    const firstChoice = chBox.querySelector('button');
+    firstChoice.focus({ preventScroll: true });
+    firstChoice.scrollIntoView({ block: 'nearest' });
   } else {
     chBox.classList.add('hidden');
     nextRow.classList.remove('hidden');
     $('btnNextVN').textContent = vnState.idx >= vnState.act.lines.length - 1 ? t('vnStartDive') : t('vnNext');
+    $('btnNextVN').focus({ preventScroll: true });
   }
 }
 
@@ -262,7 +268,7 @@ function closeVN() {
   $('vnOverlay').classList.add('hidden');
   $('cinemaBars')?.classList.remove('active');
   if (engine.timeLeft > 0) {
-    engine.running = true;
+    resumeDive();
     engine.triggerPlungeEntry?.();
     audio.setStoryAct(engine.waterIdx + 1);
     audio.playPlunge();
@@ -596,20 +602,10 @@ function updateDockBalance() {
 
 function renderShipyard() {
   const isEn = getLang() === 'en';
-  const BOAT_EN = {
-    wupeng: { name: 'Cangcheng Wupeng Boat', desc: 'Agile classic Songjiang awning skiff.' },
-    bronze_barge: { name: 'Ming Bronze Grain Barge', desc: '+15s Night Time · Value ×1.18 · Faster Reel' },
-    blue_sail: { name: 'Indigo Silk Flagship', desc: '+25s Night Time · Value ×1.35 · Ultimate Hull' },
-  };
-  const TOOL_EN = {
-    steel_net: { name: 'Wide Steel Cast Net', desc: 'Expands Q Cast Net radius & stun duration!' },
-    ming_winch: { name: 'Ming Gear Winch', desc: 'Faster harpoon fire & heavy-relic reel speed!' },
-    jade_compass: { name: 'Guangfulin Jade Compass', desc: 'Wider deep-sea lantern cone & +20% relic value!' },
-  };
   const grid = $('shipyardGrid');
   grid.innerHTML = '';
   const curBoat = engine.currentBoatDef();
-  const curBoatName = isEn ? (BOAT_EN[curBoat.id]?.name || curBoat.name) : curBoat.name;
+  const curBoatName = isEn ? curBoat.nameEn : curBoat.name;
   $('lblShipyardBoats').textContent = isEn ? 'Vessels & Salvage Gear' : '船只与捕捞装备';
   $('lblShipyardMarket').textContent = isEn ? 'Cangcheng Market' : '仓城行市';
   $('elShopSilver').textContent = isEn
@@ -620,8 +616,8 @@ function renderShipyard() {
   const nextBoat = BOATS.find((b) => b.cost > 0 && b.id !== engine.boatId && !(engine.boatId === 'blue_sail' && b.id === 'bronze_barge'));
   if (nextBoat) {
     const canBuy = engine.score >= nextBoat.cost;
-    const bName = isEn ? (BOAT_EN[nextBoat.id]?.name || nextBoat.name) : nextBoat.name;
-    const bDesc = isEn ? (BOAT_EN[nextBoat.id]?.desc || nextBoat.desc) : nextBoat.desc;
+    const bName = isEn ? nextBoat.nameEn : nextBoat.name;
+    const bDesc = isEn ? nextBoat.descEn : nextBoat.desc;
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
@@ -645,8 +641,8 @@ function renderShipyard() {
   const availTools = TOOLS.filter((t) => !engine.ownedTools.has(t.id)).slice(0, nextBoat ? 2 : 3);
   for (const tool of availTools) {
     const canBuy = engine.score >= tool.cost;
-    const tName = isEn ? (TOOL_EN[tool.id]?.name || tool.name) : tool.name;
-    const tDesc = isEn ? (TOOL_EN[tool.id]?.desc || tool.desc) : tool.desc;
+    const tName = isEn ? tool.nameEn : tool.name;
+    const tDesc = isEn ? tool.descEn : tool.desc;
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
@@ -870,45 +866,61 @@ function openDockHotspot(name, opener) {
 }
 
 // 唱响《云间夜泊船歌》并在大仓桥月色水面上同步飘出四句诗意唱词！
+const boatSongLyric = $('boatSongLyric');
+const boatSongHome = boatSongLyric.previousElementSibling;
 let boatSongTimers = [];
+let boatSongRequest = 0;
 function stopBoatSongTimers() {
+  boatSongRequest += 1;
   audio.stopBoatSong();
   boatSongTimers.forEach((tm) => clearTimeout(tm));
   boatSongTimers = [];
-  const box = $('boatSongLyric');
-  if (box) box.classList.add('hidden');
+  boatSongLyric.classList.add('hidden');
+  boatSongLyric.textContent = '';
+  boatSongHome.after(boatSongLyric);
   $('btnBoatSong').textContent = t('boatSongBtn');
 }
-function playBoatSongWithLyrics() {
+async function playBoatSongWithLyrics(inNightTalk = false) {
   stopBoatSongTimers();
-  if ($('draftOverlay')?.classList.contains('hidden')) return;
-  audio.playBoatSong();
-  const box = $('boatSongLyric');
+  if ($('draftOverlay').classList.contains('hidden')) return;
+  if (inNightTalk) $('lifeResult').after(boatSongLyric);
+  const request = boatSongRequest;
   const btn = $('btnBoatSong');
-  if (btn) btn.textContent = t('boatSongPlaying');
-  if (box) box.classList.remove('hidden');
+  btn.textContent = getLang() === 'en' ? 'Loading song…' : '船歌载入中…';
+  const started = await audio.playBoatSong();
+  if (request !== boatSongRequest) return;
+  if (!started) {
+    btn.textContent = getLang() === 'en' ? 'Song unavailable · Retry' : '船歌暂不可用 · 重试';
+    if (boatSongLyric.parentElement === $('lifeResult').parentElement) {
+      boatSongLyric.textContent = getLang() === 'en' ? 'Return to the pier to retry the song.' : '返回码头后可重试船歌。';
+      boatSongLyric.classList.remove('hidden');
+    }
+    return;
+  }
+  btn.textContent = t('boatSongPlaying');
   const lyrics = t('boatLyrics');
   BOAT_SONG_LYRICS.forEach((item, idx) => {
     boatSongTimers.push(
       setTimeout(() => {
-        if (box) {
-          box.textContent = lyrics[idx] || item.text;
-          box.classList.remove('lyric-pop');
-          void box.offsetWidth;
-          box.classList.add('lyric-pop');
+        boatSongLyric.textContent = lyrics[idx] || item.text;
+        boatSongLyric.classList.remove('hidden', 'lyric-pop');
+        void boatSongLyric.offsetWidth;
+        boatSongLyric.classList.add('lyric-pop');
+        if (idx === 0 && document.activeElement === $('lifeResult')) {
+          boatSongLyric.scrollIntoView({ block: 'nearest' });
         }
       }, item.ms)
     );
   });
   boatSongTimers.push(
     setTimeout(() => {
-      if (box) box.classList.add('hidden');
-      if (btn) btn.textContent = t('boatSongReplay');
+      boatSongLyric.classList.add('hidden');
+      btn.textContent = t('boatSongReplay');
     }, 27600)
   );
 }
 
-$('btnBoatSong').addEventListener('click', playBoatSongWithLyrics);
+$('btnBoatSong').addEventListener('click', () => playBoatSongWithLyrics());
 
 function renderLifeVignette() {
   const vignetteIndex = (engine.day - 1) % LIFE_VIGNETTES.length;
@@ -941,19 +953,20 @@ function renderLifeVignette() {
       engine.build.reelSpeed = Math.round(engine.build.reelSpeed * 1.15);
     } else if (opt.kind === 'sing_boost') {
       engine.museumMult = +(engine.museumMult + 0.15).toFixed(2);
-      playBoatSongWithLyrics();
+      playBoatSongWithLyrics(true);
     } else if (opt.kind === 'finale_power') {
       engine.museumMult = +(engine.museumMult + 0.2).toFixed(2);
       engine.build.feverThreshold = Math.max(2, engine.build.feverThreshold - 1);
     } else if (opt.kind === 'finale_time') {
       engine.build.extraTime += 12;
     }
-    audio.playSynergy();
+    if (opt.kind !== 'sing_boost') audio.playSynergy();
     acts.innerHTML = '';
     renderReadingCopy(res, isEn ? opt.resultEn : opt.result);
     res.classList.remove('hidden');
     res.focus();
     if (badge) badge.textContent = isEn ? 'Story visited' : '已听夜话';
+    updateDockBalance();
     renderShipyard();
   };
 
@@ -969,6 +982,7 @@ function renderLifeVignette() {
 
 function closeDockDrawer() {
   audio.playWoodClick(0.95);
+  if (boatSongLyric.parentElement === $('lifeResult').parentElement) boatSongHome.after(boatSongLyric);
   $('dockDrawer').classList.add('hidden');
   dockOpener?.focus({ preventScroll: true });
   dockOpener = null;
@@ -981,12 +995,10 @@ $('btnCloseDrawer').addEventListener('click', closeDockDrawer);
 
 function handleNightEnd(settlement) {
   clearDiveInput();
+  setDiveControlsEnabled(false);
   clearTimeout(calloutTimer);
   $('liveCallout').classList.add('hidden');
   $('relicToast').classList.add('hidden');
-  audio.playCoin();
-  audio.setMode('dock');
-  updateMusicBtn();
   if (engine.day >= engine.maxDays) {
     for (const g of TRADE_GOODS) {
       if (g.qty > 0) { engine.score += g.qty * g.price; g.qty = 0; }
@@ -994,6 +1006,9 @@ function handleNightEnd(settlement) {
     showFinale();
     return;
   }
+  audio.setMode('dock');
+  audio.playCoin();
+  updateMusicBtn();
   const isEn = getLang() === 'en';
   const nextWaterIdx = engine.day % WATERS.length;
   const nextWater = WATERS[nextWaterIdx];
@@ -1030,22 +1045,26 @@ function handleNightEnd(settlement) {
   $('dockDrawer').classList.add('hidden');
   stopBoatSongTimers();
 
-  // 随机抽取 3 张尚未满级的肉鸽流派卡
-  const pool = ROGUE_CARDS.filter((c) => !(c.id === 'twin_hook' && engine.build.twinHook));
-  const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
+  const permanent = [
+    engine.build.twinHook && 'twin_hook',
+    engine.build.thunderEvery > 0 && 'jade_thunder',
+    engine.build.smashTimber && 'pierce_timber',
+  ];
+  const pool = ROGUE_CARDS.filter((card) => !permanent.includes(card.id));
   const grid = $('draftCards');
   grid.innerHTML = '';
 
-  for (const card of shuffled) {
+  for (let pick = 0; pick < 3 && pool.length > 0; pick += 1) {
+    const [card] = pool.splice(Math.floor(Math.random() * pool.length), 1);
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'rogue-card tarot-card';
     el.innerHTML = `
       <span>
         <img class="dock-relic-preview" src="${DOCK_SPRITES}${DRAFT_ART[card.id]}" alt="">
-        <span class="rc-top"><span class="rc-tag">${card.tag}</span></span>
-        <strong class="rc-name">${card.name}</strong>
-        <span class="rc-description">${card.desc}</span>
+        <span class="rc-top"><span class="rc-tag">${isEn ? card.tagEn || card.tag : card.tag}</span></span>
+        <strong class="rc-name">${isEn ? card.nameEn || card.name : card.name}</strong>
+        <span class="rc-description">${isEn ? card.descEn || card.desc : card.desc}</span>
       </span>
       <span class="rc-pick">${isEn ? 'Equip & sail →' : '装备并启航 →'}</span>
     `;
@@ -1068,9 +1087,43 @@ function handleNightEnd(settlement) {
   $('draftOverlay').classList.remove('hidden');
 }
 
-function openJournal() {
+let divePanelOpener = null;
+let pausedByTabHide = false;
+
+function setDiveControlsEnabled(enabled) {
+  for (const id of ['hudTop', 'hudBottom', 'touchControls']) $(id).inert = !enabled;
+}
+
+function resumeDive() {
+  if (engine.timeLeft <= 0) return;
+  pausedByTabHide = document.hidden;
+  engine.running = !document.hidden;
+  setDiveControlsEnabled(true);
+}
+
+function openDivePanel(id, closeId, opener) {
   clearDiveInput();
   engine.running = false;
+  setDiveControlsEnabled(false);
+  divePanelOpener = opener;
+  const panel = $(id);
+  panel.classList.remove('hidden');
+  panel.firstElementChild.scrollTop = 0;
+  $(closeId).focus({ preventScroll: true });
+}
+
+function closeDivePanel(id) {
+  const panel = $(id);
+  if (panel.classList.contains('hidden')) return;
+  panel.classList.add('hidden');
+  const opener = divePanelOpener;
+  divePanelOpener = null;
+  resumeDive();
+  opener?.focus({ preventScroll: true });
+}
+
+function openJournal() {
+  if (!engine.running) return;
   const isEn = getLang() === 'en';
   $('jnKicker').textContent = isEn ? '✦ SONGJIANG CHRONICLE · QUESTS & BONDS ✦' : '✦ 云间沉光手札 · 主线任务与人物关系 ✦';
   $('jnTitle').textContent = isEn ? 'Main Investigation & Character Relationships' : '松江旧案 · 剧情脉络与人物图谱';
@@ -1151,12 +1204,11 @@ function openJournal() {
     `;
     bBox.appendChild(card);
   }
-  $('journalOverlay').classList.remove('hidden');
+  openDivePanel('journalOverlay', 'btnCloseJournal', $('btnJournal'));
 }
 
 function openMuseum() {
-  clearDiveInput();
-  engine.running = false;
+  if (!engine.running) return;
   const isEn = getLang() === 'en';
   const mk = document.querySelector('#museumOverlay .kicker');
   const mh = document.querySelector('#museumOverlay h2');
@@ -1193,10 +1245,11 @@ function openMuseum() {
     `;
     grid.appendChild(card);
   }
-  $('museumOverlay').classList.remove('hidden');
+  openDivePanel('museumOverlay', 'btnCloseMuseum', $('btnMuseum'));
 }
 
 function showFinale() {
+  audio.setMode('finale');
   const isEn = getLang() === 'en';
   const s = engine.score;
   const ending = resolveTrueEnding({
@@ -1252,8 +1305,10 @@ function showFinale() {
   } catch {}
 
   $('finaleOverlay').classList.remove('hidden');
-  audio.playSynergy();
+  $('finaleOverlay').firstElementChild.scrollTop = 0;
+  $('btnReplay').focus({ preventScroll: true });
   if (ending.code.startsWith('SECRET TRUE ENDING S')) audio.playBoatSong({ full: true });
+  else audio.playSynergy();
 }
 
 function exportPoster() {
@@ -1348,15 +1403,9 @@ $('btnCopyShare')?.addEventListener('click', async () => {
   }
 });
 $('btnJournal').addEventListener('click', openJournal);
-$('btnCloseJournal').addEventListener('click', () => {
-  $('journalOverlay').classList.add('hidden');
-  if (engine.timeLeft > 0) engine.running = true;
-});
+$('btnCloseJournal').addEventListener('click', () => closeDivePanel('journalOverlay'));
 $('btnMuseum').addEventListener('click', openMuseum);
-$('btnCloseMuseum').addEventListener('click', () => {
-  $('museumOverlay').classList.add('hidden');
-  if (engine.timeLeft > 0) engine.running = true;
-});
+$('btnCloseMuseum').addEventListener('click', () => closeDivePanel('museumOverlay'));
 const returnDialog = $('returnDialog');
 $('btnDockEarly').addEventListener('click', () => {
   if (!engine.running) return;
@@ -1379,25 +1428,23 @@ $('btnDockEarly').addEventListener('click', () => {
   returnDialog.showModal();
 });
 returnDialog.addEventListener('close', () => {
-  engine.running = true;
-  if (returnDialog.returnValue === 'confirm') engine.endNight();
+  if (returnDialog.returnValue === 'confirm') {
+    engine.running = true;
+    engine.endNight();
+  } else resumeDive();
 });
 $('btnGuide').addEventListener('click', () => {
-  clearDiveInput();
-  engine.running = false;
-  $('guideOverlay').classList.remove('hidden');
+  if (engine.running) openDivePanel('guideOverlay', 'btnCloseGuide', $('btnGuide'));
 });
-$('btnCloseGuide').addEventListener('click', () => {
-  $('guideOverlay').classList.add('hidden');
-  if (engine.timeLeft > 0) engine.running = true;
-});
+$('btnCloseGuide').addEventListener('click', () => closeDivePanel('guideOverlay'));
 $('btnWeapon').addEventListener('click', () => engine.toggleWeapon());
 $('btnSkill').addEventListener('click', () => engine.triggerSonarSkill());
-$('btnMute').addEventListener('click', () => {
+function toggleSound() {
   audio.unlock();
   audio.toggleMute();
   updateMusicBtn();
-});
+}
+$('btnMute').addEventListener('click', toggleSound);
 const toggleLang = () => {
   audio.unlock();
   audio.playHoverTick();
@@ -1429,56 +1476,52 @@ renderTitleHallOfFame();
 
 // 键鼠顶级动作操控：WASD 自由潜游 / 左键 360° 鱼叉(长按蓄力) / 空格或右键 无敌冲刺闪避 / Q 撒网 / E 凝神慢镜 / F 青玉声呐 / J 志略 / M 静音 / Esc 关弹窗
 window.addEventListener('keydown', (e) => {
-  if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+  if (e.target instanceof HTMLElement && (e.target.matches('input, textarea, select') || e.target.isContentEditable)) return;
   if (returnDialog.open) return;
-  const dockDrawer = $('dockDrawer');
-  if (!dockDrawer.classList.contains('hidden')) {
+  const key = e.key.toLowerCase();
+  if (key === 'm' && !e.repeat) {
+    toggleSound();
+    return;
+  }
+  const modal = document.querySelector('[aria-modal="true"]:not(.hidden)');
+  if (modal) {
     if (e.key === 'Escape') {
+      if (modal.id === 'dockDrawer') closeDockDrawer();
+      else if (['journalOverlay', 'museumOverlay', 'guideOverlay'].includes(modal.id)) closeDivePanel(modal.id);
+      else return;
       e.preventDefault();
-      closeDockDrawer();
     } else if (e.key === 'Tab') {
-      const buttons = Array.from(dockDrawer.querySelectorAll('button:not(:disabled)'))
+      const buttons = Array.from(modal.querySelectorAll('button:not(:disabled)'))
         .filter((button) => button.getClientRects().length > 0);
       const edge = e.shiftKey ? buttons.at(0) : buttons.at(-1);
       if (document.activeElement === edge || !buttons.includes(document.activeElement)) {
         e.preventDefault();
         (e.shiftKey ? buttons.at(-1) : buttons.at(0))?.focus();
       }
+    } else if (key === 'j' && !e.repeat && modal.id === 'journalOverlay') {
+      closeDivePanel('journalOverlay');
+    } else if (modal.id === 'vnOverlay' && (e.code === 'Space' || e.key === 'Enter')) {
+      if (e.repeat) e.preventDefault();
+      else if (!modal.contains(document.activeElement) && !$('vnNextRow').classList.contains('hidden')) {
+        e.preventDefault();
+        $('btnNextVN').click();
+      }
     }
     return;
   }
-  const k = e.key.toLowerCase();
-  engine.keys[k] = true;
-  if (e.key === 'Escape') {
-    if (!$('journalOverlay').classList.contains('hidden')) { $('btnCloseJournal')?.click(); return; }
-    if (!$('museumOverlay').classList.contains('hidden')) { $('btnCloseMuseum')?.click(); return; }
-    if (!$('guideOverlay').classList.contains('hidden')) { $('btnCloseGuide')?.click(); return; }
-  }
-  // v95 顶级叙事体验：视觉小说剧情页支持 Space / Enter 丝滑推进下一句（无抉择按钮时）
-  if ((e.code === 'Space' || e.key === 'Enter') && !$('vnOverlay').classList.contains('hidden') && !e.repeat) {
-    if ($('vnChoices')?.classList.contains('hidden')) {
-      e.preventDefault();
-      $('btnNextVN')?.click();
-    }
-    return;
-  }
-  if (k === 'm' && !e.repeat) {
-    $('btnMute')?.click();
-    return;
-  }
-  if (k === 'j' && !e.repeat && $('titleOverlay').classList.contains('hidden') && $('vnOverlay').classList.contains('hidden')) {
-    if (!$('journalOverlay').classList.contains('hidden')) $('btnCloseJournal')?.click();
-    else openJournal();
-    return;
-  }
-  if (e.code === 'Space' && engine.running && !e.repeat) {
+  if (!engine.running) return;
+  engine.keys[key] = true;
+  if (e.repeat) return;
+  if (key === 'j') {
+    openJournal();
+  } else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault();
     engine.triggerDash();
-  } else if (k === 'e' && engine.running) {
+  } else if (key === 'e') {
     engine.triggerSonarSkill();
-  } else if (k === 'f' && engine.running && !e.repeat) {
+  } else if (key === 'f') {
     engine.triggerJadeSonar();
-  } else if (k === 'q' && engine.running) {
+  } else if (key === 'q') {
     engine.toggleWeapon();
   }
 });
@@ -1497,8 +1540,8 @@ function clearDiveInput() {
   cancelCharge();
 }
 window.addEventListener('blur', clearDiveInput);
-let pausedByTabHide = false;
 document.addEventListener('visibilitychange', () => {
+  audio.setPageHidden(document.hidden);
   if (document.hidden) {
     clearDiveInput();
     if (engine.running) {
@@ -1507,19 +1550,11 @@ document.addEventListener('visibilitychange', () => {
     }
   } else if (pausedByTabHide) {
     pausedByTabHide = false;
-    if (
-      $('titleOverlay').classList.contains('hidden') &&
-      $('vnOverlay').classList.contains('hidden') &&
-      $('draftOverlay').classList.contains('hidden') &&
-      $('finaleOverlay').classList.contains('hidden') &&
-      $('journalOverlay').classList.contains('hidden') &&
-      $('museumOverlay').classList.contains('hidden') &&
-      $('guideOverlay').classList.contains('hidden') && !returnDialog.open
-    ) {
-      engine.running = true;
-    }
+    if (!document.querySelector('[aria-modal="true"]:not(.hidden)') &&
+        $('draftOverlay').classList.contains('hidden') && !returnDialog.open) resumeDive();
   }
 });
+audio.setPageHidden(document.hidden);
 
 let canvasTouch = null;
 let canvasFirePointer = null;
@@ -1647,10 +1682,22 @@ $('tBtnSonar')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.s
 
 const touchMedia = matchMedia('(pointer: coarse)');
 const compactHud = matchMedia('(max-width: 700px), (max-width: 950px) and (max-height: 520px)');
+const diveControlButtons = document.querySelectorAll('#touchControls button, #hudBottom button');
 function measureHud() {
-  const canvasHeight = canvas.getBoundingClientRect().height;
-  const hudBottom = Math.max($('hudTop').getBoundingClientRect().bottom, $('bountyBar').getBoundingClientRect().bottom);
-  if (canvasHeight > 0) engine.hudInset = hudBottom * engine.h / canvasHeight;
+  const bounds = canvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+  const xScale = engine.w / bounds.width;
+  const yScale = engine.h / bounds.height;
+  const topHudEnd = Math.max($('hudTop').getBoundingClientRect().bottom, $('bountyBar').getBoundingClientRect().bottom);
+  engine.hudInset = Math.max(0, topHudEnd - bounds.top) * yScale;
+  engine.touchLabelExclusions = Array.from(diveControlButtons, (button) => button.getBoundingClientRect())
+    .filter((rect) => rect.width && rect.height)
+    .map((rect) => ({
+      x: (rect.left - bounds.left) * xScale,
+      y: (rect.top - bounds.top) * yScale,
+      w: rect.width * xScale,
+      h: rect.height * yScale,
+    }));
 }
 function handleResize() {
   clearDiveInput();
@@ -1664,6 +1711,7 @@ touchMedia.addEventListener('change', handleResize);
 const hudObserver = new ResizeObserver(measureHud);
 hudObserver.observe($('hudTop'));
 hudObserver.observe($('bountyBar'));
+diveControlButtons.forEach((button) => hudObserver.observe(button));
 handleResize();
 // 开场背后直接跑着生机勃勃的广富林水下世界！
 engine.waterIdx = 2;

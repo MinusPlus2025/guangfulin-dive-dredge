@@ -11,7 +11,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <title>广富林·沉光捕捞｜松江水下动作捕捞与肉鸽构筑</title>
   <link rel="icon" href="assets/sprites/logo_emblem.png" type="image/png" />
-  <link rel="stylesheet" href="style.css?v=105&amp;rev=396ab03405" />
+  <link rel="stylesheet" href="style.css?v=105&amp;rev=c05d2011ce" />
 </head>
 <body>
   <div id="app">
@@ -70,7 +70,7 @@
     </div>
 
     <!-- 电影级视觉小说剧情演出层（4大角色立绘 + 四幕跌宕反转 + 命运抉择，演出时自动暂停倒计时） -->
-    <section id="vnOverlay" class="overlay vn-overlay hidden">
+    <section id="vnOverlay" class="overlay vn-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="vnActTitle">
       <div class="vn-stage">
         <div class="vn-top-row">
           <div>
@@ -88,7 +88,7 @@
               <strong id="vnSpeaker">沈伯</strong>
               <span id="vnRole">仓城老船匠 · 祖父挚友</span>
             </div>
-            <p id="vnText" class="vn-text"></p>
+            <p id="vnText" class="vn-text" aria-live="polite"></p>
             <div id="vnChoices" class="vn-choices hidden"></div>
             <div id="vnNextRow" class="vn-next-row">
               <button id="btnNextVN" class="btn-cta vn-next-btn" type="button">继续 ▸</button>
@@ -200,7 +200,7 @@
         </header>
 
         <!-- 飘浮于大仓桥月色水面上的船歌实时唱词（点击唱船歌后随洞箫竖琴声缓缓浮现！） -->
-        <div id="boatSongLyric" class="boat-song-lyric hidden">♪ 咿呀——一橹摇开大仓桥，五孔月色照漕船…… ♪</div>
+        <div id="boatSongLyric" class="boat-song-lyric hidden"></div>
 
         <!-- 实景场景中的 5 个可点击人物/烟火/灯笼热点（空间化交互，彻底告别表格页签！） -->
         <div class="pier-hotspots">
@@ -320,7 +320,7 @@
     </section>
 
     <!-- 云间人物关系与主线任务手札弹窗（中英双语） -->
-    <section id="journalOverlay" class="overlay hidden">
+    <section id="journalOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="jnTitle">
       <div class="card journal-card">
         <div class="modal-head">
           <div>
@@ -343,12 +343,12 @@
     </section>
 
     <!-- 广富林博物图鉴弹窗 -->
-    <section id="museumOverlay" class="overlay hidden">
+    <section id="museumOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="museumTitle">
       <div class="card museum-card">
         <div class="modal-head">
           <div>
             <div class="kicker">✦ 广富林水下博物馆 · 馆藏名录 ✦</div>
-            <h2>松江六大传世名物</h2>
+            <h2 id="museumTitle">松江六大传世名物</h2>
           </div>
           <button id="btnCloseMuseum" class="tool-btn" type="button">继续捕捞</button>
         </div>
@@ -357,7 +357,7 @@
     </section>
 
     <!-- 四夜传奇终局结算与海报导出 -->
-    <section id="finaleOverlay" class="overlay hidden">
+    <section id="finaleOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="elRank">
       <div class="card finale-card">
         <div class="kicker" id="elFinBoatTag">✦ 「云间破浪号」· 四夜松江沉光捕捞大成 ✦</div>
         <h2 id="elRank">云间守脉人</h2>
@@ -379,12 +379,12 @@
   </div>
 
     <!-- 3 秒图标式操作图鉴（告别文字表格！） -->
-    <section id="guideOverlay" class="overlay hidden">
+    <section id="guideOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
       <div class="card guide-card visual-guide">
         <div class="modal-head">
           <div>
             <div class="kicker">✦ 云间操舟图谱 · 一眼上手 ✦</div>
-            <h2>按键与水下目标速览</h2>
+            <h2 id="guideTitle">按键与水下目标速览</h2>
           </div>
           <button id="btnCloseGuide" class="tool-btn" type="button">返回水下 ✕</button>
         </div>
@@ -425,6 +425,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="js/app.js?v=105&amp;rev=570afd20f8"></script>
+    <script type="module" src="js/app.js?v=105&amp;rev=aa2f837c70"></script>
 </body>
 </html>

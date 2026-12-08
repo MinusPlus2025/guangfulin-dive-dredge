@@ -5,7 +5,7 @@
 // - Q 键：抛出江南撒网群捕四鳃鲈与补氧荷花河灯；E 键：凝神慢镜精准狙击弱点
 // - 戴夫式氧气 & 渔篓撤离循环：深水打捞装满渔篓，游回水面乌篷船瞬间倾泻变现 + 补满氧气！
 
-import { WATERS, RELICS, BOATS } from './roguelike.js?v=89&rev=7d8b24ac0b';
+import { WATERS, RELICS, BOATS } from './roguelike.js?v=89&rev=a8575398c0';
 import { CASE_CLUES } from './story.js?v=105&rev=bf6e4ac8d3';
 import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97&rev=b434598a61';
 
@@ -85,6 +85,7 @@ export class ActionEngine {
     // 水面母船（沈伯守船接货，游回船底自动卸货变现 + 补满氧气，卸货时船身真实轻晃！）
     this.boat = { x: 640, vx: 0, bob: 0, rock: 0 };
     this.touchSteer = { active: false, x: 640, y: 360 };
+    this.touchLabelExclusions = [];
 
     // 主角林川：可自由潜游的 2.5D 水下潜水员！
     this.diver = {
@@ -264,7 +265,12 @@ export class ActionEngine {
       extraTime: 0,
       extraKingFish: 0,
       feverThreshold: 4,
+      feverMult: 1.5,
       goldMult: 1.0,
+      netRadiusMul: 1.0,
+      chargeRateMul: 1.0,
+      pierceBonus: 0,
+      skillCdMul: 1.0,
       cards: [],
     };
   }
@@ -309,6 +315,7 @@ export class ActionEngine {
   }
 
   resize(w, h) {
+    const previous = { w: this.w, h: this.h, waterY: this.waterY, worldH: this.worldH };
     this.w = Math.max(360, w);
     this.h = Math.max(520, h);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -322,8 +329,43 @@ export class ActionEngine {
 
     this.waterY = Math.round(Math.min(250, Math.max(180, this.h * 0.30)));
     this.worldH = Math.max(1380, this.h * 2.05);
-    this.boat.x = this.w * 0.5;
-    this.diver.x = Math.max(50, Math.min(this.w - 50, this.diver.x));
+    if (previous.w === this.w && previous.h === this.h) return;
+
+    // Keep generated items and in-flight catches reachable when a live game rotates.
+    const across = this.w / previous.w;
+    const depth = (this.worldH - this.waterY) / (previous.worldH - previous.waterY);
+    const screenDepth = (this.diver.y - this.cameraY) / previous.h;
+    const mapY = (y) => this.waterY + (y - previous.waterY) * (y > previous.waterY ? depth : 1);
+    const points = new Set([
+      this.diver, this.boss, this.fallingAnchor,
+      this.activeEvent?.kind === 'vortex' ? this.activeEvent : null,
+      ...this.entities, ...this.vents, ...this.steles, ...this.hooks, ...this.nets,
+      ...this.hooks.flatMap((hook) => [hook.caught, ...hook.pierced]),
+      ...this.diver.carry.map((item) => item.evidence),
+      ...this.particles, ...this.shockwaves, ...this.popups, ...this.hitSparks, ...this.diver.afterimages,
+    ]);
+    for (const point of points) {
+      if (!point) continue;
+      point.x *= across;
+      point.y = mapY(point.y);
+    }
+    for (const net of this.nets) {
+      net.sx *= across;
+      net.tx *= across;
+      net.sy = mapY(net.sy);
+      net.ty = mapY(net.ty);
+    }
+    this.boat.x *= across;
+    this.diver.x = Math.max(36, Math.min(this.w - 36, this.diver.x));
+    this.diver.y = Math.max(this.waterY + 28, Math.min(this.worldH - 46, this.diver.y));
+    this.cameraY = Math.max(0, Math.min(this.worldH - this.h, this.diver.y - screenDepth * this.h));
+    this.coins = [];
+    this.hoveredTarget = null;
+    this.mouseTrail = [];
+    for (const pointer of [this.mouse, this.lastMouse, this.touchSteer]) {
+      pointer.x *= across;
+      pointer.y *= this.h / previous.h;
+    }
   }
 
   startRun(waterIdx = 0) {
@@ -423,10 +465,10 @@ export class ActionEngine {
     this.diver.y = this.waterY + 95;
     this.diver.vx = 0;
     this.diver.vy = 0;
-    this.diver.maxO2 = 100 + (this.bonusO2 || 0) + (boatDef.id === 'blue_sail' ? 35 : boatDef.id === 'bronze_barge' ? 18 : 0);
+    this.diver.maxO2 = 100 + this.bonusO2 + boatDef.maxO2Bonus;
     this.diver.o2 = this.diver.maxO2;
     this.diver.carry = [];
-    this.diver.carryMax = boatDef.id === 'blue_sail' ? 10 : boatDef.id === 'bronze_barge' ? 8 : 6;
+    this.diver.carryMax = boatDef.carryMax;
     this.diver.dashTimer = 0;
     this.diver.dashCd = 0;
     this.diver.invuln = 1.0;
@@ -449,6 +491,7 @@ export class ActionEngine {
   }
 
   _rollBounty() {
+    this.bountyRefreshTimer = 0;
     const isEn = getLang() === 'en';
     const pools = [
       { kind: 'fish', title: isEn ? 'Feast Order: Catch 3 Perch & Bank' : '雅宴急单：活捕 3 条四鳃鲈并带回船', need: 3, progress: 0, reward: 520, done: false },
@@ -469,10 +512,7 @@ export class ActionEngine {
       this.audio.playSynergy();
       this.shake = 10;
       this.spawnPopup(this.diver.x, this.diver.y - 68, `✦ 悬赏完成！+${this.bounty.reward}两 ✦`, '#ffe078', 24);
-      const completedBounty = this.bounty;
-      setTimeout(() => {
-        if (this.running && this.bounty === completedBounty) this._rollBounty();
-      }, 2400);
+      this.bountyRefreshTimer = 2.4;
     }
   }
 
@@ -919,8 +959,6 @@ export class ActionEngine {
     this.charging = false;
     this.charge = 0;
     this.chargeReadyPlayed = false;
-    this.jadeSonarCd = 0;
-    this.jadeSonarTimer = 0;
     this.audio.playWoodClick(this.weapon === 'net' ? 1.25 : 0.9);
     if (this.tutStep === 1) this.tutStep = 2;
     this.spawnPopup(
@@ -954,15 +992,12 @@ export class ActionEngine {
     this.diver.vy = dy * 680;
     this.diver.dashTimer = 0.22;
     this.diver.dashCd = +(0.75 * (this.build.dashCdMult || 1)).toFixed(2);
-    if (this.build.dashO2Heal) {
-      this.diver.o2 = Math.min(this.diver.maxO2, this.diver.o2 + this.build.dashO2Heal);
-    }
+    this.diver.o2 = Math.max(0, Math.min(this.diver.maxO2, this.diver.o2 + (this.build.dashO2Heal || 0) - 4));
     // v100 冲刺破水空化环爆发 + 水下破浪喷流音效！
     this.audio.playDashSplash?.();
     this.spawnShockwave(this.diver.x, this.diver.y, 'rgba(130, 252, 240, 0.85)', 86);
     this.spawnSplash(this.diver.x, this.diver.y, 12, '#a8faf2');
     this.diver.invuln = 0.36;
-    this.diver.o2 = Math.max(4, this.diver.o2 - 4);
     this.audio.playSonar();
     this.spawnSplash(this.diver.x, this.diver.y, 16, '#8ff7ee');
     if (this.tutStep === 1) this.tutStep = 2;
@@ -1198,26 +1233,30 @@ export class ActionEngine {
     this.fireHook(charged);
   }
 
+  _getNetCast() {
+    const dx = this.mouse.x - this.diver.x;
+    const aimY = Math.max(this.waterY + 30, Math.min(this.worldH - 40, this.mouse.y + this.cameraY));
+    const dy = aimY - this.diver.y;
+    const reach = Math.min(1, 340 / (Math.hypot(dx, dy) || 1));
+    return {
+      tx: this.diver.x + dx * reach,
+      ty: this.diver.y + dy * reach,
+      radius: Math.round(118 * this.build.netRadiusMul),
+    };
+  }
+
   _throwNet() {
     if (this.nets.length >= 2) return;
-    const tx = this.mouse.x;
-    const ty = Math.max(this.waterY + 30, Math.min(this.worldH - 40, this.mouse.y + this.cameraY));
-    const dx = tx - this.diver.x;
-    const dy = ty - this.diver.y;
-    const dist = Math.min(340, Math.hypot(dx, dy) || 1);
-    const ang = Math.atan2(dy, dx);
     this.nets.push({
       sx: this.diver.x,
       sy: this.diver.y,
       x: this.diver.x,
       y: this.diver.y,
-      tx: this.diver.x + Math.cos(ang) * dist,
-      ty: this.diver.y + Math.sin(ang) * dist,
+      ...this._getNetCast(),
       t: 0,
       dur: 0.34,
       expanded: false,
       fade: 0.45,
-      radius: 118,
     });
     this.audio.playSonar();
   }
@@ -1264,7 +1303,7 @@ export class ActionEngine {
   triggerSonarSkill() {
     if (!this.running || this.skillCd > 0) return;
     this.audio.unlock();
-    this.skillCd = this.skillMaxCd;
+    this.skillCd = this.skillMaxCd * this.build.skillCdMul;
     this.bulletTime = 4.2;
     this.shake = 7;
     this.spawnShockwave(this.diver.x, this.diver.y, '#72fff0', 360);
@@ -1428,6 +1467,21 @@ export class ActionEngine {
 
     this.combo += 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
+    if (this.build.thunderEvery > 0 && this.combo % this.build.thunderEvery === 0) {
+      let hit = false;
+      for (const fish of this.entities) {
+        if (fish.caught || fish === item || fish.kind !== 'fish') continue;
+        if (Math.hypot(fish.x - this.diver.x, fish.y - this.diver.y) > 260) continue;
+        fish.stunned = Math.max(fish.stunned || 0, 5.5);
+        fish.gongMarked = true;
+        hit = true;
+      }
+      if (hit) {
+        this.audio.playGong?.();
+        this.spawnShockwave(this.diver.x, this.diver.y, '#ffe078', 260);
+        this.spawnPopup(this.diver.x, this.diver.y - 76, getLang() === 'en' ? 'Ming gong · Nearby fish ×2' : '水师鸣锣 · 近处鱼群估价 ×2', '#ffe078', 18);
+      }
+    }
     // v88 主机级微顿帧（Hitstop）+ 中国五声音阶连击玉磬递增 + 镜头脉冲
     if (item.kind === 'relic' || item.kind === 'chest' || item.kind === 'turtle') {
       this.hitStop = Math.max(this.hitStop, 0.048);
@@ -1460,12 +1514,12 @@ export class ActionEngine {
     const boatDef = this.currentBoatDef();
     const mult =
       (1 + Math.min(1.5, (this.combo - 1) * 0.16)) *
-      (this.fever ? 1.5 : 1.0) *
+      (this.fever ? this.build.feverMult : 1.0) *
       this.build.goldMult *
       this.museumMult *
-      (boatDef.goldMult || 1.0) *
+      boatDef.incomeMul *
       (this.weather?.goldMult || 1.0);
-    let val = Math.round(item.value * mult);
+    let val = Math.round(item.value * mult * (item.gongMarked ? 2 : 1));
     // v102 祥瑞赤金四鳃鲤皇奇遇奖励 + 铁箍官匣 28% 欧皇双倍暴击！
     if (item.isLuckyCarp) {
       this.diver.o2 = this.diver.maxO2;
@@ -1810,6 +1864,10 @@ export class ActionEngine {
       worldDt = rawDt * 0.34;
     }
     if (this.skillCd > 0) this.skillCd = Math.max(0, this.skillCd - rawDt);
+    if (this.bountyRefreshTimer > 0) {
+      this.bountyRefreshTimer = Math.max(0, this.bountyRefreshTimer - rawDt);
+      if (this.bountyRefreshTimer === 0) this._rollBounty();
+    }
     if (this.fever) {
       this.feverTimer -= rawDt;
       if (this.feverTimer <= 0) this.fever = false;
@@ -1885,9 +1943,8 @@ export class ActionEngine {
           iy = tdy / tdist;
         }
       }
-      const boatSpdBonus = this.boatId === 'blue_sail' ? 1.2 : this.boatId === 'bronze_barge' ? 1.1 : 1.0;
-      const swimAcc = 1150 * boatSpdBonus;
       if (ix !== 0 || iy !== 0) {
+        const swimAcc = 1150 * this.currentBoatDef().speedMul;
         const mag = Math.hypot(ix, iy);
         d.vx += (ix / mag) * swimAcc * rawDt;
         d.vy += (iy / mag) * swimAcc * rawDt;
@@ -2160,7 +2217,7 @@ export class ActionEngine {
     if (this.jadeSonarCd > 0) this.jadeSonarCd = Math.max(0, this.jadeSonarCd - rawDt);
     if (this.jadeSonarTimer > 0) this.jadeSonarTimer = Math.max(0, this.jadeSonarTimer - rawDt);
     if (this.charging) {
-      const chargeSpeed = inJadeLeyline ? 1.6 : 1.0;
+      const chargeSpeed = this.build.chargeRateMul * (inJadeLeyline ? 1.6 : 1.0);
       this.charge = Math.min(1, this.charge + (rawDt * chargeSpeed) / 0.42);
       if (this.charge >= 0.72 && !this.chargeReadyPlayed) {
         this.chargeReadyPlayed = true;
@@ -2197,7 +2254,7 @@ export class ActionEngine {
         // 磁力吸附近处鱼/文物
         if (this.build.magnetRadius > 0) {
           for (const e of this.entities) {
-            if (e.caught || e.kind === 'timber') continue;
+            if (e.caught || (e.kind !== 'fish' && e.kind !== 'relic')) continue;
             const md = Math.hypot(e.x - h.x, e.y - h.y);
             if (md < this.build.magnetRadius && md > 8) {
               e.x += ((h.x - e.x) / md) * 260 * rawDt;
@@ -2288,7 +2345,7 @@ export class ActionEngine {
               break;
             }
             e.caught = true;
-            if (h.charged && e.kind === 'fish' && h.pierced.length < 3) {
+            if (h.charged && e.kind === 'fish' && h.pierced.length < 3 + this.build.pierceBonus) {
               h.pierced.push(e);
               this.hitStop = 0.03;
               this.spawnSplash(e.x, e.y, 14, '#ffe082');
@@ -2317,13 +2374,14 @@ export class ActionEngine {
       } else {
         const dx = d.x - h.x;
         const dy = d.y - h.y;
-        const dist = Math.hypot(dx, dy) || 1;
+        const dist = Math.hypot(dx, dy);
         const reelSpd = this.build.reelSpeed * (h.caught && !this.build.heavyResist ? 1 / Math.max(0.85, h.caught.weight * 0.78) : 1.1);
-        h.x += (dx / dist) * reelSpd * rawDt;
-        h.y += (dy / dist) * reelSpd * rawDt;
+        const progress = Math.min(1, reelSpd * rawDt / (dist || 1));
+        h.x += dx * progress;
+        h.y += dy * progress;
         if (h.caught) { h.caught.x = h.x; h.caught.y = h.y; }
         for (const pe of h.pierced) { pe.x = h.x; pe.y = h.y; }
-        if (dist < 28) {
+        if (dist * (1 - progress) < 28) {
           if (h.caught && !this._collectToBasket(h.caught)) this._releaseHookLoot(h.caught);
           for (const item of h.pierced) {
             if (!this._collectToBasket(item)) this._releaseHookLoot(item);
@@ -2989,15 +3047,16 @@ export class ActionEngine {
     }
 
     // 水下实体 + 林川提灯实时 3D 点光源高光反射（靠近铜灯的文物/铜锣/官匣边缘泛起真实暖金高光！）
+    const pickupLabels = [];
     for (const e of this.entities) {
-      if (e.kind === 'relic') this._drawRelic(ctx, e);
+      if (e.kind === 'relic') this._drawRelic(ctx, e, pickupLabels);
       else if (e.kind === 'fish') this._drawFish(ctx, e);
       else if (e.kind === 'orb') this._drawOrb(ctx, e);
       else if (e.kind === 'jelly') this._drawJelly(ctx, e);
       else if (e.kind === 'turtle') this._drawTurtle(ctx, e);
       else if (e.kind === 'chest') this._drawChest(ctx, e);
       else if (e.kind === 'timber') this._drawTimber(ctx, e);
-      else if (e.kind === 'clue') this._drawClue(ctx, e);
+      else if (e.kind === 'clue') this._drawClue(ctx, e, pickupLabels);
       else if (e.kind === 'mine') this._drawMine(ctx, e);
       else if (e.kind === 'bell') this._drawBell(ctx, e);
 
@@ -3020,6 +3079,7 @@ export class ActionEngine {
         }
       }
     }
+    this._drawPickupLabels(ctx, pickupLabels);
 
     // Boss（含黑帝斯式红线冲撞预警！）
     if (this.boss) this._drawBoss(ctx, this.boss);
@@ -3059,7 +3119,7 @@ export class ActionEngine {
         ctx.lineWidth = 1.6;
         ctx.setLineDash([5, 5]);
         for (const e of this.entities) {
-          if (e.caught || e.kind === 'timber' || e.kind === 'mine') continue;
+          if (e.caught || (e.kind !== 'fish' && e.kind !== 'relic')) continue;
           if (Math.hypot(e.x - h.x, e.y - h.y) < this.build.magnetRadius) {
             ctx.beginPath();
             ctx.moveTo(h.x, h.y);
@@ -3888,13 +3948,12 @@ export class ActionEngine {
     // 360° 瞄准辅助虚线 / 撒网落点圈
     ctx.save();
     if (this.weapon === 'net') {
-      const tx = this.mouse.x;
-      const ty = Math.max(this.waterY + 30, Math.min(this.worldH - 40, this.mouse.y + this.cameraY));
+      const { tx, ty, radius } = this._getNetCast();
       ctx.strokeStyle = 'rgba(117, 255, 234, 0.72)';
       ctx.lineWidth = 2;
       ctx.setLineDash([7, 6]);
       ctx.beginPath();
-      ctx.arc(tx, ty, 118, 0, Math.PI * 2);
+      ctx.arc(tx, ty, radius, 0, Math.PI * 2);
       ctx.stroke();
     } else if (this.hooks.length === 0) {
       const len = this.charging ? 260 : 170;
@@ -4149,7 +4208,56 @@ export class ActionEngine {
     ctx.restore();
   }
 
-  _drawRelic(ctx, e) {
+  _drawPickupLabels(ctx, labels) {
+    if (!labels.length) return;
+    const transform = ctx.getTransform();
+    const pixelX = this.canvas.width / this.w;
+    const pixelY = this.canvas.height / this.h;
+    const placed = this.touchLabelExclusions.map(({ x, y, w, h }) => ({
+      left: (x * pixelX - transform.e) / transform.a,
+      right: ((x + w) * pixelX - transform.e) / transform.a,
+      top: (y * pixelY - transform.f) / transform.d,
+      bottom: ((y + h) * pixelY - transform.f) / transform.d,
+    }));
+    const top = Math.max(this.waterY + 8, this.cameraY + Math.max(10, this.hudInset || 0));
+    const bottom = this.cameraY + this.h - 18;
+    const height = 20;
+    labels.sort((a, b) => Number(b.keyEvidence) - Number(a.keyEvidence));
+    ctx.save();
+    ctx.font = '600 11.5px "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const label of labels) {
+      if (label.y < top - 45 || label.y > bottom + 30) continue;
+      const width = Math.min(this.w - 20, Math.ceil(ctx.measureText(label.text).width) + 16);
+      const space = label.away * 25;
+      const offsets = [[0, 0], [0, space], [-42, 0], [42, 0], [0, -space], [0, space * 2], [0, -space * 2], [0, -space * 3]];
+      const position = offsets
+        .map(([dx, dy]) => ({
+          x: Math.max(10, Math.min(this.w - width - 10, label.x - width / 2 + dx)),
+          y: Math.max(top, Math.min(bottom - height, label.y + dy)),
+        }))
+        .find(({ x, y }) => !placed.some((box) => (
+          x < box.right + 5 && x + width > box.left - 5 &&
+          y < box.bottom + 5 && y + height > box.top - 5
+        )));
+      if (!position) continue;
+      const { x, y } = position;
+      placed.push({ left: x, right: x + width, top: y, bottom: y + height });
+      ctx.fillStyle = 'rgba(5, 13, 20, 0.86)';
+      ctx.strokeStyle = label.keyEvidence ? 'rgba(255, 153, 108, 0.72)' : 'rgba(246, 209, 126, 0.52)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = label.keyEvidence ? '#ffd3ac' : '#ffe7a0';
+      ctx.fillText(label.text, x + width / 2, y + height / 2, width - 12);
+    }
+    ctx.restore();
+  }
+
+  _drawRelic(ctx, e, labels) {
     const r = e.radius;
     const bob = Math.sin(this.time * 2.1 + e.phase) * 5.5;
     const tilt = Math.sin(this.time * 1.45 + e.phase * 1.3) * 0.085;
@@ -4205,21 +4313,13 @@ export class ActionEngine {
     }
     ctx.restore();
 
-    if (this._nearFocus(e.x, e.y)) {
+    if (!e.caught && this._nearFocus(e.x, e.y)) {
       const isEn = getLang() === 'en';
       const rName = isEn ? (RELIC_NAMES_EN[e.relicId] || e.name) : e.name;
-      const lbl = isEn ? `${rName} · ${e.value}` : `${rName} · ${e.value}两`;
-      ctx.fillStyle = 'rgba(5, 13, 20, 0.84)';
-      ctx.strokeStyle = 'rgba(246, 209, 126, 0.52)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(-62, r + 6, 124, 20, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#ffe7a0';
-      ctx.font = '600 10.5px "PingFang SC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(lbl, 0, r + 19);
+      labels.push({
+        text: isEn ? `${rName} · ${e.value}` : `${rName} · ${e.value}两`,
+        x: e.x, y: e.y + bob + r + 6, away: 1, keyEvidence: false,
+      });
     }
     ctx.restore();
   }
@@ -4538,7 +4638,7 @@ export class ActionEngine {
   }
 
   // v89 十二年旧案关键证物（发光青铜密筒 + 绯金探案脉冲环）
-  _drawClue(ctx, e) {
+  _drawClue(ctx, e, labels) {
     ctx.save();
     const bob = Math.sin(this.time * 2.6 + e.phase) * 4.5;
     ctx.translate(e.x, e.y + bob);
@@ -4589,11 +4689,13 @@ export class ActionEngine {
       ctx.fill();
       ctx.stroke();
     }
-    ctx.fillStyle = '#ffe594';
-    ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(getLang() === 'en' ? (lifeline ? 'Severed lifeline' : 'Clue') : e.name, 0, -24);
     ctx.restore();
+    if (!e.caught) {
+      labels.push({
+        text: getLang() === 'en' ? (lifeline ? 'Severed lifeline' : 'Case evidence') : e.name,
+        x: e.x, y: e.y + bob - (lifeline ? 33 : 58), away: -1, keyEvidence: true,
+      });
+    }
   }
 
   // v89 顾清远走私暗船水下铁壳暗雷（系留铁链 + 慢闪猩红警灯）

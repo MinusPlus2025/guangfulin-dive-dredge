@@ -32,6 +32,10 @@ const VO_URLS = {
   pier: './assets/audio/vo_pier.mp3?v=68',
 };
 
+const MASTER_LEVEL = 0.84;
+const VOICE_START_WINDOW_MS = 1000;
+const DIVE_INTRO_START_WINDOW_MS = 1600;
+
 export class DredgeAudio {
   constructor() {
     this.ctx = null;
@@ -44,6 +48,7 @@ export class DredgeAudio {
     this.waterGain = null;
 
     this.muted = false;
+    this.pageHidden = false;
     this.started = false;
     this.mode = 'cutscene';
     this.actId = 1;
@@ -57,12 +62,14 @@ export class DredgeAudio {
     this.ambStarted = new Set();
     this.loadingPromises = new Map();
     this.voSource = null;
+    this.voiceRevision = 0;
     this.natureTimer = null;
 
     this.currentSource = null;
     this.currentGain = null;
-    this.fadeOutTimer = null;
+    this.currentCue = null;
     this.cueRevision = 0;
+    this.sceneRevision = 0;
     this.bossMusicActive = false;
   }
 
@@ -77,7 +84,7 @@ export class DredgeAudio {
       this.masterFilter.frequency.value = 16000;
 
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.92;
+      this.master.gain.value = this.muted || this.pageHidden ? 0 : MASTER_LEVEL;
 
       // v73 电影级母带压限器（DynamicsCompressor）：大幅提升全频段冲击力、温暖低频与音场饱满度，零破音！
       this.compressor = this.ctx.createDynamicsCompressor();
@@ -185,6 +192,7 @@ export class DredgeAudio {
 
   setMode(newMode) {
     this.mode = newMode;
+    this.sceneRevision += 1;
     this.cueRevision += 1;
     this._stopCurrentCue(0.45);
     this.stopVoice();
@@ -194,7 +202,7 @@ export class DredgeAudio {
       const now = this.ctx.currentTime;
       this.masterFilter.frequency.setTargetAtTime(16000, now, 0.18);
       const wf = this.mode === 'act2' ? 1180 : this.mode === 'act3' ? 200 : this.mode === 'act4' ? 480 : this.mode === 'dock' ? 260 : 360;
-      const wg = this.mode === 'act2' ? 0.21 : this.mode === 'cutscene' ? 0.06 : this.mode === 'act3' ? 0.14 : 0.11;
+      const wg = this.mode === 'act2' ? 0.21 : this.mode === 'cutscene' || this.mode === 'finale' ? 0.06 : this.mode === 'act3' ? 0.14 : 0.11;
       this.waterFilter.frequency.setTargetAtTime(wf, now, 0.35);
       this.waterGain.gain.setTargetAtTime(wg, now, 0.35);
     }
@@ -210,78 +218,82 @@ export class DredgeAudio {
   }
 
   _stopCurrentCue(fadeSec = 0.8) {
-    clearTimeout(this.fadeOutTimer);
     if (!this.ctx || !this.currentSource || !this.currentGain) return;
     const now = this.ctx.currentTime;
-    const oldSrc = this.currentSource;
-    const oldGain = this.currentGain;
-    oldGain.gain.cancelScheduledValues(now);
-    oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
-    oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-    setTimeout(() => {
-      try { oldSrc.stop(); } catch (_) {}
-      try { oldSrc.disconnect(); } catch (_) {}
-      oldGain.disconnect();
-    }, Math.round(fadeSec * 1000) + 80);
+    const gain = this.currentGain.gain;
+    if (typeof gain.cancelAndHoldAtTime === 'function') {
+      gain.cancelAndHoldAtTime(now);
+    } else {
+      const level = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(level, now);
+    }
+    gain.linearRampToValueAtTime(0, now + fadeSec);
+    this.currentSource.stop(now + fadeSec);
     this.currentSource = null;
     this.currentGain = null;
+    this.currentCue = null;
+    this._updateAmbienceMix();
   }
 
-  _requestCue(cueKey, seconds, loop, volume) {
-    if (!this.ctx || !CUE_URLS[cueKey]) return;
+  async _requestCue(cueKey, seconds, loop, volume) {
+    if (!this.ctx || !CUE_URLS[cueKey]) return false;
     const request = ++this.cueRevision;
-    if (this.bgmBuffers.has(cueKey)) {
-      this._playStoryCue(cueKey, seconds, loop, volume);
-      return;
+    const requestedAt = performance.now();
+    const buffer = this.bgmBuffers.get(cueKey) ||
+      await this._loadBuffer(`bgm:${cueKey}`, CUE_URLS[cueKey], this.bgmBuffers, cueKey);
+    if (!buffer || request !== this.cueRevision) return false;
+    if (cueKey === 'boatsong') {
+      if (this.ctx.state !== 'running') return false;
+    } else if (!loop && performance.now() - requestedAt > DIVE_INTRO_START_WINDOW_MS) {
+      return false;
     }
-    this._loadBuffer(`bgm:${cueKey}`, CUE_URLS[cueKey], this.bgmBuffers, cueKey).then((buffer) => {
-      if (buffer && request === this.cueRevision) this._playStoryCue(cueKey, seconds, loop, volume);
-    });
+    return this._playStoryCue(cueKey, buffer, seconds, loop, volume);
   }
 
-  // 播放一段非死循环的电影级剧情乐句（自然渐入 → 轻柔呼吸 → 自然消融于水声）
-  _playStoryCue(cueKey, playSeconds = 9.0, loop = false, vol = 0.68) {
-    if (!this.ctx) return;
-    const buf = this.bgmBuffers.get(cueKey);
-    if (!buf) return;
+  // 用 AudioContext 时钟安排渐入和结束，避免页面计时器降频后乐句播过场。
+  _playStoryCue(cueKey, buffer, playSeconds, loop, volume) {
     this._stopCurrentCue(0.75);
 
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = buffer;
     src.loop = loop;
 
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 1.1);
+    g.gain.setValueAtTime(0, now);
+    const duration = Math.min(playSeconds, buffer.duration);
+    g.gain.linearRampToValueAtTime(volume, now + (loop ? 1.1 : Math.min(1.1, duration / 4)));
+    if (!loop) {
+      const fadeOut = Math.min(2.2, duration / 3);
+      g.gain.setValueAtTime(volume, now + duration - fadeOut);
+      g.gain.linearRampToValueAtTime(0, now + duration);
+    }
 
     src.connect(g);
     g.connect(this.musicBus);
     src.start(now);
+    if (!loop) src.stop(now + duration);
 
     this.currentSource = src;
     this.currentGain = g;
+    this.currentCue = cueKey;
+    this._updateAmbienceMix();
     src.onended = () => {
-      if (this.currentSource !== src) return;
-      clearTimeout(this.fadeOutTimer);
       src.disconnect();
       g.disconnect();
+      if (this.currentSource !== src) return;
       this.currentSource = null;
       this.currentGain = null;
+      this.currentCue = null;
+      this._updateAmbienceMix();
     };
-
-    if (!loop) {
-      const holdMs = Math.max(2000, Math.round((playSeconds - 2.2) * 1000));
-      this.fadeOutTimer = setTimeout(() => {
-        if (this.currentSource === src) {
-          this._stopCurrentCue(2.2); // 2.2 秒极柔和淡出，进入《旷野之息》式宁静留白！
-        }
-      }, holdMs);
-    }
+    return true;
   }
 
   // 根据真实潜游剧情状态动态触发音乐（潜入深渊编钟 / Boss 战乐渐入 / 击败归于平静！）
   setDynamicState({ boss = false, fever = false, bulletTime = false, depth = 0 }) {
+    if (!/^act[1-4]$/.test(this.mode)) return;
     const prevBT = this.state.bulletTime;
     this.state = { boss, fever, bulletTime, depth };
     if (!this.ctx || !this.masterFilter) return;
@@ -309,7 +321,7 @@ export class DredgeAudio {
   _startNatureAmbience() {
     if (this.natureTimer) clearInterval(this.natureTimer);
     this.natureTimer = setInterval(() => {
-      if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+      if (!this.ctx || this.muted || this.pageHidden || this.ctx.state !== 'running' || this.mode === 'finale' || this.currentCue === 'boatsong') return;
       const now = this.ctx.currentTime;
       if (this.mode === 'dock') {
         // 仓城夜泊码头：炭炉微弱火星噼啪 + 偶尔远处水乡微风虫鸣
@@ -406,14 +418,14 @@ export class DredgeAudio {
   }
 
   // 播放松江实景人声环境 / 关键角色配音（不重叠，轻柔融于水乡音场）
-  playVoice(key, vol = 0.72) {
-    if (!this.ctx || this.muted) return;
-    const buf = this.voBuffers.get(key);
-    if (!buf) {
-      if (VO_URLS[key]) this._loadBuffer(`vo:${key}`, VO_URLS[key], this.voBuffers, key);
-      return;
-    }
+  async playVoice(key, vol = 0.72) {
+    if (!this.ctx || this.muted || !VO_URLS[key]) return;
     this.stopVoice();
+    const revision = this.voiceRevision;
+    const deadline = performance.now() + VOICE_START_WINDOW_MS;
+    const buf = this.voBuffers.get(key) ||
+      await this._loadBuffer(`vo:${key}`, VO_URLS[key], this.voBuffers, key);
+    if (!buf || this.muted || revision !== this.voiceRevision || performance.now() > deadline) return;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const g = this.ctx.createGain();
@@ -422,34 +434,50 @@ export class DredgeAudio {
     g.connect(this.sfxBus);
     src.start();
     this.voSource = src;
-    src.onended = () => { if (this.voSource === src) this.voSource = null; };
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+      if (this.voSource === src) this.voSource = null;
+    };
   }
 
   stopVoice() {
+    this.voiceRevision += 1;
     if (!this.voSource) return;
     try { this.voSource.stop(); } catch (_) {}
     this.voSource = null;
   }
 
-  playBoatSong({ full = false } = {}) {
-    if (this.mode !== 'dock') return;
+  async playBoatSong({ full = false } = {}) {
+    if (this.mode !== 'dock' && !(full && this.mode === 'finale')) return false;
     this.unlock();
     this.stopVoice();
-    this._requestCue('boatsong', full ? 45 : 28, false, 0.60);
+    return this._requestCue('boatsong', full ? 45 : 28, false, 0.60);
   }
 
   stopBoatSong() {
-    if (this.mode !== 'dock') return;
+    if (this.mode !== 'dock' && this.mode !== 'finale') return;
     this.cueRevision += 1;
     this._stopCurrentCue(0.4);
   }
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.84, this.ctx.currentTime, 0.05);
-    }
+    if (this.muted) this.stopVoice();
+    this._updateMasterLevel();
     return this.muted;
+  }
+
+  setPageHidden(hidden) {
+    this.pageHidden = hidden;
+    this._updateMasterLevel();
+  }
+
+  _updateMasterLevel() {
+    if (this.master && this.ctx) {
+      const level = this.muted || this.pageHidden ? 0 : MASTER_LEVEL;
+      this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.05);
+    }
   }
 
   _playSfxBuffer(key, vol = 0.82, rate = 1.0) {
@@ -463,8 +491,19 @@ export class DredgeAudio {
     g.gain.value = vol;
     src.connect(g);
     g.connect(this.sfxBus);
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+    };
     src.start();
     return true;
+  }
+
+  _scheduleSfxBuffer(key, volume, rate, delayMs) {
+    const revision = this.sceneRevision;
+    setTimeout(() => {
+      if (this.sceneRevision === revision) this._playSfxBuffer(key, volume, rate);
+    }, delayMs);
   }
 
   playStoryStinger(kind = 'betrayal') {
@@ -583,6 +622,10 @@ export class DredgeAudio {
     this._playSfxBuffer('gong', 0.88, 0.95 + Math.random() * 0.08);
   }
 
+  playGong() {
+    this._playSfxBuffer('gong', 0.82, 0.96);
+  }
+
   _ensureAmbLayer(key, buf) {
     if (!this.ctx || this.ambStarted.has(key)) return;
     this.ambStarted.add(key);
@@ -604,9 +647,11 @@ export class DredgeAudio {
     const d = Math.max(0, Math.min(1, this.state.depth || 0));
     const isDock = this.mode === 'dock';
     const isCut = this.mode === 'cutscene';
-    const targetSurface = isDock ? 0.14 : isCut ? 0.34 : Math.max(0.04, (1 - d * 1.45) * 0.42);
-    const targetUnder   = (isDock || isCut) ? 0.0001 : Math.min(0.46, 0.14 + d * 0.36);
-    const targetStreet  = isDock ? 0.44 : 0.0001;
+    const isFinale = this.mode === 'finale';
+    const isSinging = this.currentCue === 'boatsong';
+    const targetSurface = isDock ? 0.14 : isFinale ? 0.16 : isCut ? 0.34 : Math.max(0.04, (1 - d * 1.45) * 0.42);
+    const targetUnder   = (isDock || isCut || isFinale) ? 0.0001 : Math.min(0.46, 0.14 + d * 0.36);
+    const targetStreet  = isDock ? (isSinging ? 0.16 : 0.44) : 0.0001;
     if (this.ambGains.surface)    this.ambGains.surface.gain.setTargetAtTime(targetSurface, now, 0.45);
     if (this.ambGains.underwater) this.ambGains.underwater.gain.setTargetAtTime(targetUnder, now, 0.45);
     if (this.ambGains.street)     this.ambGains.street.gain.setTargetAtTime(targetStreet, now, 0.55);
@@ -712,8 +757,8 @@ export class DredgeAudio {
   playChestCrack() {
     if (!this.ctx || this.muted) return;
     this._playSfxBuffer('thud', 0.85, 0.82);
-    setTimeout(() => this._playSfxBuffer('coin', 0.82, 1.08), 90);
-    setTimeout(() => this._playSfxBuffer('relic', 0.72, 1.04), 170);
+    this._scheduleSfxBuffer('coin', 0.82, 1.08, 90);
+    this._scheduleSfxBuffer('relic', 0.72, 1.04, 170);
   }
 
   // v85 Boss 猩红冲撞预警深渊低吼
@@ -868,6 +913,6 @@ export class DredgeAudio {
       osc.connect(g); g.connect(this.sfxBus);
       osc.start(t); osc.stop(t + 0.5);
     });
-    setTimeout(() => this._playSfxBuffer('coin', 0.88, 1.12), 180);
+    this._scheduleSfxBuffer('coin', 0.88, 1.12, 180);
   }
 }
