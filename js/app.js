@@ -1,7 +1,7 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89&rev=7d8b24ac0b';
 import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding, getAct1OpeningLine, getAct2OpeningLine, MIRROR_CLUE_CALLOUT } from './story.js?v=105&rev=bf6e4ac8d3';
-import { ActionEngine } from './engine.js?v=105&rev=7b3f03c3a5';
+import { ActionEngine } from './engine.js?v=105&rev=8c2a53a18c';
 import { DredgeAudio } from './audio.js?v=105';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97&rev=b434598a61';
 
@@ -473,6 +473,33 @@ function renderBuildBadges() {
   }
 }
 
+const DOCK_SPRITES = 'assets/sprites/';
+const ENCOUNTER_ART = {
+  antique_box: 'sprite_chest.png',
+  scholar_help: 'relic_scroll.png',
+  storm_bet: 'sprite_lantern.png',
+};
+const VIGNETTE_ART = ['relic_wine.png', 'sprite_lantern.png', 'relic_scroll.png'];
+const DRAFT_ART = {
+  twin_hook: 'logo_emblem.png',
+  magnet_reel: 'relic_mirror.png',
+  jade_thunder: 'sprite_gong.png',
+  turbo_winch: 'sprite_boat.png',
+  shanghai_root: 'relic_pottery.png',
+  pierce_timber: 'sprite_timber.png',
+  fever_master: 'sprite_lucky_carp.png',
+  extra_time: 'sprite_lantern.png',
+  jade_compass: 'relic_yucong.png',
+  dash_surge: 'sprite_diver.png',
+};
+
+function dockCardInfo(title, description, art, status = '') {
+  return `<div class="dock-card-info">
+    ${art ? `<img class="dock-card-thumb" src="${DOCK_SPRITES}${art}" alt="">` : ''}
+    <div class="dock-card-copy"><h4>${title}</h4><p>${description}</p>${status}</div>
+  </div>`;
+}
+
 function renderNightFeast() {
   const bag = engine.nightBag;
   const relicTotal = bag.wine + bag.mirror + bag.pottery + bag.scroll + bag.yucong;
@@ -486,7 +513,10 @@ function renderNightFeast() {
     {
       id: 'feast_steamed',
       name: '御膳清蒸四鳃鲈',
-      desc: '消耗 2 条四鳃鲈合成松江名菜，立赚 +520 两纹银！',
+      nameEn: 'Steamed Songjiang Perch',
+      desc: '用 2 条四鳃鲈摆席，得 520 两。',
+      descEn: 'Serve 2 four-gill perch for 520 silver.',
+      art: 'sprite_perch.png',
       can: bag.perch >= 2,
       run: () => {
         bag.perch -= 2;
@@ -498,7 +528,10 @@ function renderNightFeast() {
     {
       id: 'feast_drunken',
       name: '醉鲈云间玉露宴',
-      desc: '合成：黄金鲈王（或四鳃鲈+米酒）触发「江南至味」，暴赚 +920 两！',
+      nameEn: 'Yunjian Drunken Perch Banquet',
+      desc: '用黄金鲈王，或四鳃鲈与米酒摆席，得 920 两。',
+      descEn: 'Serve a king perch, or a four-gill perch with rice wine, for 920 silver.',
+      art: 'relic_wine.png',
       can: bag.kingPerch >= 1 || (bag.perch >= 1 && bag.wine >= 1),
       run: () => {
         if (bag.kingPerch >= 1) bag.kingPerch -= 1;
@@ -511,7 +544,10 @@ function renderNightFeast() {
     {
       id: 'feast_exhibit',
       name: '玉琮映星·广富林特展',
-      desc: '捐展 1 件沉水文物合成镇馆奇珍，永久提升全松江水域收益 +25%！',
+      nameEn: 'Jade Under Starlight',
+      desc: '捐展 1 件沉水文物，永久提升水域收益 +25%。',
+      descEn: 'Donate 1 recovered relic to permanently increase catch value by 25%.',
+      art: 'relic_yucong.png',
       can: relicTotal >= 1,
       run: () => {
         for (const k of ['wine', 'mirror', 'pottery', 'scroll', 'yucong']) {
@@ -527,12 +563,17 @@ function renderNightFeast() {
   const grid = $('feastGrid');
   grid.innerHTML = '';
   for (const r of recipes) {
-    const isNew = !firstDiscoveries.has(r.name);
+    const exhibited = r.id === 'feast_exhibit';
+    const status = firstDiscoveries.has(r.name)
+      ? `<span class="first-disc-tag">${isEn ? 'Recorded' : '已录'}</span>`
+      : '';
+    const action = exhibited ? (isEn ? 'Donate relic' : '捐展') : (isEn ? 'Serve dish' : '摆席');
+    const unavailable = exhibited ? (isEn ? 'No relics to donate' : '无文物可捐') : (isEn ? 'Missing ingredients' : '食材不足');
     const card = document.createElement('div');
     card.className = 'feast-card';
     card.innerHTML = `
-      <div><h4>${r.name}${isNew ? '<span class="first-disc-tag">✦ 首次发现</span>' : '<span class="first-disc-tag">✓ 已录</span>'}</h4><p>${r.desc}</p></div>
-      <button class="feast-btn" type="button" ${r.can ? '' : 'disabled'}>${r.can ? '合成 / 展陈' : '今夜食材不足'}</button>
+      ${dockCardInfo(isEn ? r.nameEn : r.name, isEn ? r.descEn : r.desc, r.art, status)}
+      <button class="feast-btn" type="button" ${r.can ? '' : 'disabled'}>${r.can ? action : unavailable}</button>
     `;
     card.querySelector('.feast-btn').addEventListener('click', () => {
       if (!r.can) return;
@@ -569,8 +610,8 @@ function renderShipyard() {
   grid.innerHTML = '';
   const curBoat = engine.currentBoatDef();
   const curBoatName = isEn ? (BOAT_EN[curBoat.id]?.name || curBoat.name) : curBoat.name;
-  if ($('lblShipyardBoats')) $('lblShipyardBoats').textContent = isEn ? '⛵ Upgrade Vessels & Salvage Gear' : '⛵ 换购松江名船 & 捕捞神兵';
-  if ($('lblShipyardMarket')) $('lblShipyardMarket').textContent = isEn ? '📦 Cangcheng Specialty Market' : '📦 仓城特产行情';
+  $('lblShipyardBoats').textContent = isEn ? 'Vessels & Salvage Gear' : '船只与捕捞装备';
+  $('lblShipyardMarket').textContent = isEn ? 'Cangcheng Market' : '仓城行市';
   $('elShopSilver').textContent = isEn
     ? `Available Silver: ${engine.score} Ag (Vessel: ${curBoatName})`
     : `可用纹银：${engine.score} 两（当前船只：${curBoat.name}）`;
@@ -584,7 +625,7 @@ function renderShipyard() {
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
-      <div><h4>⛵ ${isEn ? 'Upgrade:' : '换购：'} ${bName}</h4><p>${bDesc}</p></div>
+      ${dockCardInfo(bName, bDesc, 'sprite_boat.png')}
       <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? (isEn ? `Buy Vessel (${nextBoat.cost} Ag)` : `购买新船（${nextBoat.cost} 两）`) : (isEn ? `Need ${nextBoat.cost} Ag` : `需 ${nextBoat.cost} 两纹银`)}</button>
     `;
     c.querySelector('button').addEventListener('click', () => {
@@ -609,7 +650,7 @@ function renderShipyard() {
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
-      <div><h4>${tool.icon} ${tName}</h4><p>${tDesc}</p></div>
+      ${dockCardInfo(tName, tDesc, tool.id === 'jade_compass' ? 'relic_yucong.png' : '')}
       <button class="feast-btn" type="button" ${canBuy ? '' : 'disabled'}>${canBuy ? (isEn ? `Buy Gear (${tool.cost} Ag)` : `购置工具（${tool.cost} 两）`) : (isEn ? `Need ${tool.cost} Ag` : `需 ${tool.cost} 两纹银`)}</button>
     `;
     c.querySelector('button').addEventListener('click', () => {
@@ -632,6 +673,7 @@ function renderPierDilemma() {
   const isEn = getLang() === 'en';
   const box = $('dilemmaBox');
   box.classList.remove('hidden');
+  $('dilemmaObject').src = DOCK_SPRITES + ENCOUNTER_ART[ev.id];
   $('dlTitle').textContent = isEn ? ev.titleEn : ev.title;
   renderReadingCopy($('dlDesc'), isEn ? ev.descEn : ev.desc);
   const acts = $('dlActions');
@@ -674,6 +716,7 @@ function renderPierDilemma() {
     acts.innerHTML = '';
     renderReadingCopy(res, msg);
     res.classList.remove('hidden');
+    res.focus();
     renderNightFeast();
     renderShipyard();
   };
@@ -700,8 +743,8 @@ function rollMarketPrices() {
     if (g.trend === 1) hotName = isEn ? (GOOD_EN[g.id] || g.name) : g.name;
   }
   $('elMarketHint').textContent = hotName
-    ? (isEn ? `📈 ${hotName} surging tonight—great time to sell!` : `📈 今夜「${hotName}」暴涨，适合高价抛售！`)
-    : (isEn ? '📉 Prices dipped tonight—buy low & hold!' : '📉 今夜多款特产跌价，正是抄底囤货良机！');
+    ? (isEn ? `${hotName} is trading high tonight` : `今夜「${hotName}」涨价`)
+    : (isEn ? 'Compare tonight’s offers with the base prices' : '可对照基准价买卖');
 }
 
 function renderMarket() {
@@ -713,17 +756,17 @@ function renderMarket() {
     const gName = isEn ? (GOOD_EN[g.id] || g.name) : g.name;
     const tag =
       g.trend === 1
-        ? `<span class="market-price-up">${isEn ? '↑ Surge' : '↑ 暴涨'}</span>`
+        ? `<span class="market-price-up">${isEn ? '↑ High' : '↑ 涨价'}</span>`
         : g.trend === -1
-          ? `<span class="market-price-down">${isEn ? '↓ Dip Buy' : '↓ 跌价抄底'}</span>`
+          ? `<span class="market-price-down">${isEn ? '↓ Low' : '↓ 跌价'}</span>`
           : `<span>${isEn ? '— Steady' : '— 平稳'}</span>`;
     const c = document.createElement('div');
     c.className = 'feast-card';
     c.innerHTML = `
-      <div>
-        <h4>${gName} · ${g.price}${isEn ? ' Ag' : '两'} ${tag}</h4>
-        <p>${isEn ? `Base ${g.base} Ag · Owned: <strong>${g.qty}</strong>` : `基准 ${g.base}两 · 当前持仓：<strong>${g.qty}</strong> 件`}</p>
-      </div>
+      ${dockCardInfo(gName,
+        isEn ? `Base ${g.base} Ag · Owned <strong>${g.qty}</strong>` : `基准 ${g.base} 两 · 持有 <strong>${g.qty}</strong> 件`,
+        g.id === 'ricewine' ? 'relic_wine.png' : '',
+        `<p class="dock-market-price"><strong>${g.price}${isEn ? ' Ag' : ' 两'}</strong> ${tag}</p>`)}
       <div class="trade-row">
         <button class="feast-btn btn-buy" type="button" ${engine.score < g.price ? 'disabled' : ''}>${isEn ? 'Buy' : '买入'}</button>
         <button class="feast-btn btn-sell" type="button" ${g.qty <= 0 ? 'disabled' : ''}>${isEn ? 'Sell' : '卖出'}</button>
@@ -818,7 +861,9 @@ function openDockHotspot(name, opener) {
   $('paneEvent').classList.toggle('hidden', name !== 'event');
   $('paneShipyard').classList.toggle('hidden', name !== 'shipyard');
   $('paneDraft').classList.toggle('hidden', name !== 'draft');
-  $('dockDrawer').classList.remove('hidden');
+  const drawer = $('dockDrawer');
+  drawer.dataset.dockPane = name;
+  drawer.classList.remove('hidden');
   dockOpener = opener;
   $('dockDrawerBody').scrollTop = 0;
   $('btnCloseDrawer').focus({ preventScroll: true });
@@ -866,13 +911,15 @@ function playBoatSongWithLyrics() {
 $('btnBoatSong').addEventListener('click', playBoatSongWithLyrics);
 
 function renderLifeVignette() {
-  const v = LIFE_VIGNETTES[(engine.day - 1) % LIFE_VIGNETTES.length];
+  const vignetteIndex = (engine.day - 1) % LIFE_VIGNETTES.length;
+  const v = LIFE_VIGNETTES[vignetteIndex];
   if (!v) return;
   const isEn = getLang() === 'en';
   HOTSPOT_META.life.avatar = v.avatar;
   HOTSPOT_META.life.speaker = v.speaker;
   HOTSPOT_META.life.title = v.title;
   HOTSPOT_META.life.titleEn = v.titleEn;
+  $('lifeObject').src = DOCK_SPRITES + VIGNETTE_ART[vignetteIndex];
   $('lifeReaction').classList.add('hidden');
   renderReadingCopy($('lifeDesc'), isEn ? v.descEn : v.desc);
   const acts = $('lifeActions');
@@ -905,6 +952,7 @@ function renderLifeVignette() {
     acts.innerHTML = '';
     renderReadingCopy(res, isEn ? opt.resultEn : opt.result);
     res.classList.remove('hidden');
+    res.focus();
     if (badge) badge.textContent = isEn ? 'Story visited' : '已听夜话';
     renderShipyard();
   };
@@ -994,11 +1042,12 @@ function handleNightEnd(settlement) {
     el.className = 'rogue-card tarot-card';
     el.innerHTML = `
       <span>
-        <span class="rc-top"><span class="rc-icon">${card.icon}</span><span class="rc-tag">${card.tag}</span></span>
+        <img class="dock-relic-preview" src="${DOCK_SPRITES}${DRAFT_ART[card.id]}" alt="">
+        <span class="rc-top"><span class="rc-tag">${card.tag}</span></span>
         <strong class="rc-name">${card.name}</strong>
         <span class="rc-description">${card.desc}</span>
       </span>
-      <span class="rc-pick">${isEn ? 'Equip Relic Build & Sail Next Night →' : '装备此流派并启航下一夜 →'}</span>
+      <span class="rc-pick">${isEn ? 'Equip & sail →' : '装备并启航 →'}</span>
     `;
     el.addEventListener('click', () => {
       stopBoatSongTimers();
@@ -1391,7 +1440,7 @@ window.addEventListener('keydown', (e) => {
       const buttons = Array.from(dockDrawer.querySelectorAll('button:not(:disabled)'))
         .filter((button) => button.getClientRects().length > 0);
       const edge = e.shiftKey ? buttons.at(0) : buttons.at(-1);
-      if (document.activeElement === edge || !dockDrawer.contains(document.activeElement)) {
+      if (document.activeElement === edge || !buttons.includes(document.activeElement)) {
         e.preventDefault();
         (e.shiftKey ? buttons.at(-1) : buttons.at(0))?.focus();
       }

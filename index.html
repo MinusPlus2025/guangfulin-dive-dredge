@@ -11,7 +11,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <title>广富林·沉光捕捞｜松江水下动作捕捞与肉鸽构筑</title>
   <link rel="icon" href="assets/sprites/logo_emblem.png" type="image/png" />
-  <link rel="stylesheet" href="style.css?v=105&amp;rev=10c26d12df" />
+  <link rel="stylesheet" href="style.css?v=105&amp;rev=396ab03405" />
 </head>
 <body>
   <div id="app">
@@ -206,7 +206,7 @@
         <div class="pier-hotspots">
           <button type="button" class="pier-hotspot hs-life" data-hotspot="life">
             <span class="hs-pulse amber"></span>
-            <span class="hs-lantern warm">🍵</span>
+            <span class="hs-lantern warm"><img src="assets/sprites/relic_wine.png" alt="" /></span>
             <span class="hs-sign">
               <strong>仓城夜话</strong>
               <small id="hsLifeBadge">炭炉上温着酒</small>
@@ -215,7 +215,7 @@
 
           <button type="button" class="pier-hotspot hs-su" data-hotspot="feast">
             <span class="hs-pulse"></span>
-            <img src="assets/char_suwanqing.jpg" alt="苏晚晴" class="hs-avatar" />
+            <img src="assets/char_suwanqing.jpg" alt="" class="hs-avatar" />
             <span class="hs-sign">
               <strong>苏晚晴 · 秀野夜宴</strong>
               <small id="elBagSummary">四鳃鲈 0 · 文物 0</small>
@@ -224,7 +224,7 @@
 
           <button type="button" class="pier-hotspot hs-event" data-hotspot="event">
             <span class="hs-pulse amber"></span>
-            <span class="hs-lantern">🏮</span>
+            <span class="hs-lantern"><img src="assets/sprites/sprite_lantern.png" alt="" /></span>
             <span class="hs-sign">
               <strong>桥洞密信</strong>
               <small id="hsEventBadge">有新消息</small>
@@ -233,7 +233,7 @@
 
           <button type="button" class="pier-hotspot hs-shen" data-hotspot="shipyard">
             <span class="hs-pulse"></span>
-            <img src="assets/char_shenbo.jpg" alt="沈伯" class="hs-avatar" />
+            <img src="assets/char_shenbo.jpg" alt="" class="hs-avatar" />
             <span class="hs-sign">
               <strong>沈伯 · 船坊与行市</strong>
               <small id="elShopSilver">可用纹银 0 两</small>
@@ -242,7 +242,7 @@
 
           <button type="button" class="pier-hotspot hs-sail" data-hotspot="draft">
             <span class="hs-pulse gold"></span>
-            <img src="assets/char_linchuan.jpg" alt="林川" class="hs-avatar" />
+            <img src="assets/char_linchuan.jpg" alt="" class="hs-avatar" />
             <span class="hs-sign gold">
               <strong>林川 · 下一夜</strong>
               <small>挑一件秘宝</small>
@@ -268,10 +268,15 @@
           <div id="dockDrawerBody" class="dock-drawer-body">
             <div id="paneLife" class="drawer-pane hidden">
               <div class="dilemma-stage">
-                <p id="lifeReaction" class="story-reaction hidden"></p>
-                <p id="lifeDesc" class="dl-desc"></p>
-                <div id="lifeActions" class="dl-actions"></div>
-                <div id="lifeResult" class="dl-result hidden"></div>
+                <figure class="dock-object">
+                  <img id="lifeObject" src="assets/sprites/relic_wine.png" alt="" />
+                </figure>
+                <div class="dock-panel-copy">
+                  <p id="lifeReaction" class="story-reaction hidden"></p>
+                  <p id="lifeDesc" class="dl-desc"></p>
+                  <div id="lifeActions" class="dl-actions"></div>
+                  <div id="lifeResult" class="dl-result hidden" tabindex="-1"></div>
+                </div>
               </div>
             </div>
 
@@ -281,10 +286,15 @@
 
             <div id="paneEvent" class="drawer-pane hidden">
               <div id="dilemmaBox" class="dilemma-stage">
-                <div id="dlTitle" class="dl-title">◈ 意外奇遇</div>
-                <p id="dlDesc" class="dl-desc"></p>
-                <div id="dlActions" class="dl-actions"></div>
-                <div id="dlResult" class="dl-result hidden"></div>
+                <figure class="dock-object">
+                  <img id="dilemmaObject" src="assets/sprites/sprite_chest.png" alt="" />
+                </figure>
+                <div class="dock-panel-copy">
+                  <h4 id="dlTitle" class="dl-title">意外奇遇</h4>
+                  <p id="dlDesc" class="dl-desc"></p>
+                  <div id="dlActions" class="dl-actions"></div>
+                  <div id="dlResult" class="dl-result hidden" tabindex="-1"></div>
+                </div>
               </div>
             </div>
 
@@ -415,6 +425,6 @@
       </form>
     </dialog>
 
-    <script type="module" src="js/app.js?v=105&amp;rev=0fddfb308c"></script>
+    <script type="module" src="js/app.js?v=105&amp;rev=570afd20f8"></script>
 </body>
 </html>

@@ -43,6 +43,7 @@ const NOTICE_INK = {
   scene: { title: '#f7e7c4', detail: '#bed8d2', rule: 'rgba(181, 153, 103, 0.68)' },
   depth: { title: '#d9ede8', detail: '#bdd3cf', rule: 'rgba(132, 180, 171, 0.65)' },
   danger: { title: '#ffd2c2', detail: '#ffe4d8', rule: 'rgba(239, 124, 103, 0.82)' },
+  boss: { title: '#ffd0b7', detail: '#f3ded2', rule: 'rgba(224, 132, 103, 0.78)' },
 };
 
 export class ActionEngine {
@@ -3394,13 +3395,13 @@ export class ActionEngine {
     let top = (this.hudInset || (compact ? 88 : 62)) + (compact ? 10 : 16);
 
     const draw = (text, options) => {
-      top += this._drawDiveNotice(ctx, top, text, options) + (compact ? 5 : 7);
+      top += this._drawDiveNotice(ctx, top, text, options) + (compact ? 7 : 10);
     };
 
     if (lowOxygen) {
       draw(
-        isEn ? `Low O₂ · Return to the boat (${depth}m)` : `氧气告急 · 游回乌篷船（${depth}m）`,
-        { tone: 'danger', boatCue: true }
+        isEn ? 'Low oxygen' : '氧气告急',
+        { tone: 'danger', boatCue: true, detail: isEn ? `Return to the boat (${depth}m)` : `游回乌篷船（${depth}m）` }
       );
     }
 
@@ -3408,7 +3409,7 @@ export class ActionEngine {
       draw(
         isEn ? 'The Xiuye Perch King emerges' : '秀野巨型四鳃鲈皇现身',
         {
-          tone: 'danger',
+          tone: 'boss',
           detail: isEn ? 'Dash past its charge; strike when it tires' : '冲刺避开扑杀，趁力竭反击',
           alpha: Math.min(1, this.bossBannerTimer * 3),
         }
@@ -3454,20 +3455,33 @@ export class ActionEngine {
   _drawDiveNotice(ctx, top, title, { detail = '', tone, alpha = 1, boatCue = false }) {
     const compact = !!this.compactHud;
     const chapter = tone === 'chapter';
+    const boss = tone === 'boss';
+    const featured = chapter || boss;
     const ink = NOTICE_INK[tone];
-    const titleSize = chapter ? (compact ? 23 : 31) : detail ? (compact ? 18 : 21) : (compact ? 16 : 15);
-    const labelFont = chapter || detail ? `700 ${titleSize}px "Songti SC", "STSong", Georgia, serif` : `600 ${titleSize}px "PingFang SC", sans-serif`;
-    const detailFont = `${compact ? 15 : 13}px "PingFang SC", sans-serif`;
-    const lineY = top + titleSize + (detail ? 24 : 6);
-    const height = lineY - top + 4;
+    const titleSize = featured ? (compact ? 23 : chapter ? 31 : 27) : (compact ? 16 : 18);
+    const labelFont = featured ? `700 ${titleSize}px "Songti SC", "STSong", Georgia, serif` : `650 ${titleSize}px "PingFang SC", sans-serif`;
+    const detailFont = `${compact ? 15 : 14}px "PingFang SC", sans-serif`;
     const maxTextWidth = Math.min(560, this.w - (compact ? 88 : 112));
+    const reliefWidth = featured ? (compact ? 24 : 34) : 0;
+    const reliefTrack = reliefWidth + (featured ? (compact ? 8 : 12) : 0);
 
     ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
     ctx.font = labelFont;
-    const titleWidth = Math.min(maxTextWidth, ctx.measureText(title).width);
+    const titleInk = ctx.measureText(title);
+    const titleWidth = Math.min(maxTextWidth - reliefTrack, titleInk.width);
+    const titleHeight = titleInk.actualBoundingBoxAscent + titleInk.actualBoundingBoxDescent;
+    const headingHeight = Math.max(titleHeight, reliefWidth * 0.72);
+    const titleBaseline = top + (headingHeight - titleHeight) * 0.5 + titleInk.actualBoundingBoxAscent;
     ctx.font = detailFont;
-    const detailWidth = Math.min(maxTextWidth, ctx.measureText(detail).width);
-    const inkWidth = Math.max(titleWidth, detailWidth);
+    const detailInk = ctx.measureText(detail);
+    const detailWidth = Math.min(maxTextWidth, detailInk.width);
+    const detailBaseline = top + headingHeight + (compact ? 11 : 14) + detailInk.actualBoundingBoxAscent;
+    const textBottom = detail ? detailBaseline + detailInk.actualBoundingBoxDescent : top + headingHeight;
+    const lineY = textBottom + 8;
+    const height = Math.ceil(lineY - top + 4);
+    const inkWidth = Math.max(titleWidth + reliefTrack, detailWidth);
     const halfWash = inkWidth * 0.5 + (compact ? 30 : 42);
     const edge = halfWash + (compact ? 13 : 20);
     const x = boatCue ? Math.max(edge, Math.min(this.w - edge, this.boat.x)) : this.w * 0.5;
@@ -3484,20 +3498,22 @@ export class ActionEngine {
     ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    if (featured) {
+      const reliefX = x - (titleWidth + reliefTrack) * 0.5 + reliefWidth * 0.5;
+      this._drawBridgeRelief(ctx, reliefX, top + headingHeight * 0.5, reliefWidth / 34, boss);
+    }
     ctx.shadowColor = 'rgba(0, 5, 8, 0.95)';
     ctx.shadowBlur = 4;
     ctx.font = labelFont;
     ctx.fillStyle = ink.title;
-    ctx.fillText(title, x, top + titleSize * 0.57, maxTextWidth);
+    ctx.fillText(title, x + reliefTrack * 0.5, titleBaseline, maxTextWidth - reliefTrack);
     if (detail) {
       ctx.font = detailFont;
       ctx.fillStyle = ink.detail;
-      ctx.fillText(detail, x, top + titleSize + 10, maxTextWidth);
+      ctx.fillText(detail, x, detailBaseline, maxTextWidth);
     }
     ctx.shadowBlur = 0;
-    const ruleWidth = Math.min(chapter ? 102 : 76, titleWidth * 0.5);
+    const ruleWidth = Math.min(featured ? 88 : 60, inkWidth * 0.44);
     const rule = ctx.createLinearGradient(x - ruleWidth, lineY, x + ruleWidth, lineY);
     rule.addColorStop(0, 'rgba(0, 0, 0, 0)');
     rule.addColorStop(0.5, ink.rule);
@@ -3515,6 +3531,57 @@ export class ActionEngine {
     }
     ctx.restore();
     return height;
+  }
+
+  _drawBridgeRelief(ctx, x, y, scale, danger) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    const copper = ctx.createLinearGradient(0, -10, 0, 8);
+    copper.addColorStop(0, '#d4ba86');
+    copper.addColorStop(0.45, '#899886');
+    copper.addColorStop(0.7, '#507468');
+    copper.addColorStop(1, '#7e694c');
+    ctx.fillStyle = copper;
+    ctx.strokeStyle = '#ac956c';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-14, 3);
+    ctx.bezierCurveTo(-8, 2, -8, -9, 0, -9);
+    ctx.bezierCurveTo(8, -9, 8, 2, 14, 3);
+    ctx.lineTo(14, 6);
+    ctx.bezierCurveTo(8, 5, 7, -5, 0, -5);
+    ctx.bezierCurveTo(-7, -5, -8, 5, -14, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#c5ac79';
+    ctx.beginPath();
+    ctx.moveTo(0, -5);
+    ctx.lineTo(0, -2);
+    ctx.moveTo(-2.8, 0.8);
+    ctx.lineTo(0, -1);
+    ctx.lineTo(2.8, 0.8);
+    ctx.stroke();
+    ctx.fillStyle = danger ? '#cf7058' : '#d6a565';
+    ctx.fillRect(-1.75, 1.5, 3.5, 4.3);
+    ctx.strokeStyle = '#a38b61';
+    ctx.strokeRect(-1.75, 1.5, 3.5, 4.3);
+
+    ctx.strokeStyle = '#a0b1a0';
+    ctx.beginPath();
+    ctx.moveTo(-15, 9);
+    ctx.bezierCurveTo(-8, 5.5, -6, 11.6, 1, 8.3);
+    ctx.bezierCurveTo(7, 5.7, 10, 10.4, 15, 8);
+    ctx.moveTo(-12, 11);
+    ctx.bezierCurveTo(-8, 8.8, -4, 13, 1, 10.7);
+    ctx.bezierCurveTo(7, 8.1, 10, 12.4, 12, 10.5);
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawVentsAndSteles(ctx) {
