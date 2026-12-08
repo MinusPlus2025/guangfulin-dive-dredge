@@ -1,8 +1,8 @@
 // 《广富林·沉光捕捞》主控入口：绑定实时动作引擎、肉鸽三选一构筑、图鉴与海报导出
 import { WATERS, RELICS, ROGUE_CARDS, BOATS, TOOLS, PIER_EVENTS } from './roguelike.js?v=89';
-import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding } from './story.js?v=103';
-import { ActionEngine } from './engine.js?v=104';
-import { DredgeAudio } from './audio.js?v=104';
+import { CHARACTERS, ACTS, SCENE_HISTORY, RELIC_HISTORY_CALLOUTS, BOAT_SONG_LYRICS, LIFE_VIGNETTES, CASE_CLUES, resolveTrueEnding, getAct1OpeningLine, getAct2OpeningLine, MIRROR_CLUE_CALLOUT } from './story.js?v=105';
+import { ActionEngine } from './engine.js?v=105';
+import { DredgeAudio } from './audio.js?v=105';
 import { getLang, setLang, t, ACT_TITLES_EN, CHARACTERS_EN, ACTS_EN, SCENE_HISTORY_EN, GUIDE_EN, RELIC_NAMES_EN, RELIC_ERA_EN, RELIC_CALLOUTS_EN } from './i18n.js?v=97';
 
 const $ = (id) => document.getElementById(id);
@@ -35,15 +35,29 @@ function updateMusicBtn() {
   const b = $('btnMute');
   if (!b) return;
   const ml = t('musicLabels');
-  b.textContent = audio.muted ? ml.muted : (ml[audio.mode] || ml.act1);
+  const isEn = getLang() === 'en';
+  const sceneSound = audio.mode === 'dock' ? (isEn ? 'Dock ambience' : '码头环境声')
+    : audio.mode === 'cutscene' ? (isEn ? 'Ambient sound' : '环境声') : (ml[audio.mode] || ml.act1);
+  b.textContent = audio.muted ? ml.muted : sceneSound;
 }
 
 function applyLanguage() {
   const lang = getLang();
+  const touch = matchMedia('(pointer: coarse)').matches;
   document.body.classList.toggle('lang-en', lang === 'en');
   document.title = t('docTitle');
   const setTxt = (sel, val) => { const el = document.querySelector(sel); if (el) el.textContent = val; };
   const setHtml = (sel, val) => { const el = document.querySelector(sel); if (el) el.innerHTML = val; };
+  const touchLabels = lang === 'en' ? { w: 'Swim up', a: 'Swim left', s: 'Dive', d: 'Swim right' }
+    : { w: '上浮', a: '向左游', s: '下潜', d: '向右游' };
+  document.querySelectorAll('[data-tkey]').forEach((button) => button.setAttribute('aria-label', touchLabels[button.dataset.tkey]));
+  for (const [id, label] of Object.entries(lang === 'en'
+    ? { tBtnSonar: 'Sonar', tBtnDash: 'Dash', tBtnFire: 'Harpoon' }
+    : { tBtnSonar: '声呐', tBtnDash: '冲刺', tBtnFire: '蓄力叉' })) {
+    const labelNode = $(id)?.querySelector('[data-touch-label]');
+    if (labelNode) labelNode.textContent = label;
+    $(id)?.setAttribute('aria-label', label);
+  }
 
   setTxt('.title-kicker', t('titleKicker'));
   setTxt('.cinema-logo', t('titleLogo'));
@@ -91,14 +105,27 @@ function applyLanguage() {
     ],
   };
   const gData = lang === 'en' ? GUIDE_EN : GUIDE_ZH;
+  const touchKeycaps = lang === 'en' ? [
+    ['Drag / Tap', 'Swim & use the harpoon', 'Drag to swim. Tap a target to fire or hold on it to charge.'],
+    ['Dash', 'Evade the charge', 'Tap Dash to cross the red warning line, then fire when the perch slows.'],
+    ['Net / Focus / Sonar', 'Switch tools', 'Use Sonar to locate evidence and swim back to the boat to unload.'],
+  ] : [
+    ['拖动／轻点', '潜游与捕捞', '拖动水下画面潜游。轻点目标抛叉，按住目标可以蓄力。'],
+    ['冲刺', '闪避扑杀', '红线出现时点冲刺闪开，等鲈皇力竭再反击。'],
+    ['撒网／慢镜／声呐', '切换捕捞工具', '开声呐找证物，游回船底卸货和补氧。'],
+  ];
   document.querySelectorAll('#guideOverlay .keycap-item').forEach((item, i) => {
-    const g = gData.keycaps[i];
+    const g = (touch ? touchKeycaps : gData.keycaps)[i];
     if (!g) return;
     const k = item.querySelector('kbd'); if (k) k.textContent = g[0];
     const st = item.querySelector('strong'); if (st) st.textContent = g[1];
     const sp = item.querySelector('span'); if (sp) sp.textContent = g[2];
   });
   document.querySelectorAll('#guideOverlay .leg-chip').forEach((ch, i) => {
+    if (touch && i === 5) {
+      ch.textContent = lang === 'en' ? 'An emergency return saves some cargo. Swim back to bank the full haul.' : '请求接应只保住部分渔获，游回船底可完整交割。';
+      return;
+    }
     if (gData.chips[i]) ch.innerHTML = gData.chips[i];
   });
   setTxt('#btnPoster', t('btnPoster'));
@@ -131,28 +158,31 @@ function playActCutscene(day) {
 }
 
 function renderVNLine() {
-  const line = vnState.act.lines[vnState.idx];
+  const isEn = getLang() === 'en';
+  const openingLine = vnState.idx !== 0 ? null
+    : vnState.act === ACTS[1] ? getAct1OpeningLine(isEn)
+    : vnState.act === ACTS[2] ? getAct2OpeningLine(engine.cluesFound.has('clue_rope'), isEn)
+    : null;
+  const line = openingLine || vnState.act.lines[vnState.idx];
   if (!line) {
     closeVN();
     return;
   }
   const ch = CHARACTERS[line.speaker] || CHARACTERS.linchuan;
+  audio.stopVoice();
   // 第三幕顾清远反目瞬间触发震天大锣悬疑重音 + 真人感冷笑配音！
   if (vnState.act === ACTS[3] && ch.id === 'guqingyuan' && vnState.idx === 2) {
     audio.playStoryStinger('betrayal');
     audio.playVoice('gu', 0.82);
-  } else {
-    audio.playCharacterMotif(ch.id);
   }
   $('vnPortrait').src = ch.avatar;
-  const isEn = getLang() === 'en';
   const chEn = isEn ? CHARACTERS_EN[ch.id] : null;
   $('vnSpeaker').textContent = chEn ? chEn.name : ch.name;
   $('vnSpeaker').style.color = ch.color;
   $('vnRole').textContent = chEn ? chEn.role : ch.role;
   const actKey = Object.keys(ACTS).find((k) => ACTS[k] === vnState.act);
   const enLines = isEn && actKey ? ACTS_EN[actKey] : null;
-  $('vnText').textContent = (enLines && enLines[vnState.idx]) ? enLines[vnState.idx] : line.text;
+  $('vnText').textContent = openingLine?.text || (isEn ? line.textEn || enLines?.[vnState.idx] : null) || line.text;
 
   const chBox = $('vnChoices');
   const nextRow = $('vnNextRow');
@@ -223,13 +253,16 @@ function closeVN() {
     audio.setStoryAct(engine.waterIdx + 1);
     audio.playPlunge();
     updateMusicBtn();
-    if (engine.day === 1) {
-      setTimeout(() => { if (engine.running) audio.playVoice('shenbo', 0.72); }, 900);
-    }
     const w = WATERS[engine.waterIdx];
     const sh = SCENE_HISTORY[w.id];
     const shEn = getLang() === 'en' ? SCENE_HISTORY_EN[w.id] : null;
-    if (sh) showLiveCallout(sh.speaker, shEn ? shEn.line : sh.line, shEn ? shEn.tag : sh.tag);
+    if (engine.day === 2 && engine.cluesFound.has('clue_rope')) {
+      const isEn = getLang() === 'en';
+      const line = getAct2OpeningLine(true, isEn);
+      showLiveCallout(line.speaker, line.text, isEn ? 'Xiūyě · Ridge Approach' : '秀野 · 石脊入口');
+    } else if (sh && engine.day !== 1) {
+      showLiveCallout(sh.speaker, shEn ? shEn.line : sh.line, shEn ? shEn.tag : sh.tag);
+    }
   }
 }
 
@@ -239,10 +272,6 @@ function showLiveCallout(speakerId, text, histTag = '') {
   const ch = CHARACTERS[speakerId] || CHARACTERS.linchuan;
   const isEn = getLang() === 'en';
   const chEn = isEn ? CHARACTERS_EN[ch.id] : null;
-  audio.playCharacterMotif(ch.id);
-  // v80 角色剧情语音联动（沈伯/苏晚晴/顾清远出场低语，强化视听叙事代入感）
-  const voMap = { shenbo: 'shenbo', suwanqing: 'su', guqingyuan: 'gu' };
-  if (voMap[ch.id] && audio.playVoice) audio.playVoice(voMap[ch.id], 0.56);
   $('lcAvatar').src = ch.avatar;
   $('lcName').textContent = chEn ? chEn.name : ch.name;
   $('lcName').style.color = ch.color;
@@ -307,6 +336,11 @@ function showRelicToast(relicId) {
   clearTimeout(relicToastTimer);
   relicToastTimer = setTimeout(() => toastEl.classList.add('hidden'), isFirst ? 4200 : 3200);
   const rh = RELIC_HISTORY_CALLOUTS[relicId];
+  if (isFirst && engine.day === 1 && relicId === 'mirror') {
+    const hint = MIRROR_CLUE_CALLOUT;
+    showLiveCallout(hint.speaker, isEn ? hint.en : hint.zh, isEn ? 'Mark on the mirror' : '镜背暗记');
+    return;
+  }
   if (rh) {
     const lineEn = isEn ? RELIC_CALLOUTS_EN[relicId] : null;
     showLiveCallout(rh.speaker, lineEn || rh.line, isEn ? `${rEra} · Heritage` : `${def.era} · 历史实景`);
@@ -320,7 +354,8 @@ const engine = new ActionEngine(canvas, audio, {
     const c = CASE_CLUES.find((x) => x.id === clueId);
     if (!c) return;
     const isEn = getLang() === 'en';
-    showLiveCallout(c.speaker, isEn ? c.calloutEn : c.callout, isEn ? `Case Evidence (${engine.cluesFound.size}/4)` : `${c.tag} · 旧案铁证 (${engine.cluesFound.size}/4)`);
+    const line = clueId === 'clue_rope' ? getAct2OpeningLine(true, isEn) : null;
+    showLiveCallout(line?.speaker || c.speaker, line?.text || (isEn ? c.calloutEn : c.callout), isEn ? `Case Evidence (${engine.cluesFound.size}/4)` : `旧案铁证 ${engine.cluesFound.size}/4`);
   },
   onLiveCallout: (sp, txt) => showLiveCallout(sp, txt, getLang() === 'en' ? 'Midnight Alert' : '子时危机'),
   onNightEnd: handleNightEnd,
@@ -329,25 +364,14 @@ const engine = new ActionEngine(canvas, audio, {
 function renderWaterNav() {
   const nav = $('waterNav');
   nav.innerHTML = '';
+  const wNames = t('waters');
   WATERS.forEach((w, idx) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `water-tab ${engine.waterIdx === idx ? 'active' : ''}`;
-    const wNames = t('waters');
-    b.textContent = wNames[idx] || w.name;
-    b.addEventListener('click', () => {
-      audio.unlock();
-      audio.setStoryAct(idx + 1);
-      audio.playPlunge();
-      updateMusicBtn();
-      engine.switchWaterLive(idx);
-      engine.triggerPlungeEntry?.();
-      renderWaterNav();
-      const sh = SCENE_HISTORY[w.id];
-      const shEn = getLang() === 'en' ? SCENE_HISTORY_EN[w.id] : null;
-      if (sh) showLiveCallout(sh.speaker, shEn ? shEn.line : sh.line, shEn ? shEn.tag : sh.tag);
-    });
-    nav.appendChild(b);
+    const label = document.createElement('span');
+    const current = engine.waterIdx === idx;
+    label.className = `water-tab${current ? ' active' : ''}`;
+    label.textContent = wNames[idx] || w.name;
+    if (current) label.setAttribute('aria-current', 'step');
+    nav.appendChild(label);
   });
 }
 
@@ -374,8 +398,16 @@ function syncHud(info) {
   const wb = $('btnWeapon');
   if (wb) {
     const isNet = info.weapon === 'net';
-    wb.textContent = isNet ? t('weaponNet') : t('weaponHarpoon');
+    wb.textContent = engine.touchUi
+      ? (isEn ? (isNet ? 'Switch to harpoon' : 'Switch to net') : (isNet ? '换鱼叉' : '换撒网'))
+      : (isNet ? t('weaponNet') : t('weaponHarpoon'));
     wb.classList.toggle('net-mode', isNet);
+    const fire = $('tBtnFire');
+    const fireLabel = isEn ? (isNet ? 'Cast net' : 'Harpoon') : (isNet ? '撒网' : '蓄力叉');
+    if (fire.getAttribute('aria-label') !== fireLabel) {
+      fire.setAttribute('aria-label', fireLabel);
+      fire.querySelector('[data-touch-label]').textContent = fireLabel;
+    }
   }
   if (info.bounty) {
     $('bountyBar').classList.remove('hidden');
@@ -408,7 +440,7 @@ function syncHud(info) {
       sb.textContent = getLang() === 'en' ? `Focus CD (${info.skillCd}s)` : `凝神冷却 (${info.skillCd}s)`;
       sb.classList.add('cd');
     } else {
-      sb.textContent = t('skillReady');
+      sb.textContent = engine.touchUi ? (isEn ? 'Focus' : '凝神慢镜') : t('skillReady');
       sb.classList.remove('cd');
     }
   }
@@ -501,6 +533,7 @@ function renderNightFeast() {
       $('elScore').textContent = `${engine.score}`;
       renderNightFeast();
       renderShipyard();
+      renderMarket();
     });
     grid.appendChild(card);
   }
@@ -548,6 +581,7 @@ function renderShipyard() {
       $('elScore').textContent = `${engine.score}`;
       renderNightFeast();
       renderShipyard();
+      renderMarket();
     });
     grid.appendChild(c);
   }
@@ -573,6 +607,7 @@ function renderShipyard() {
       $('elScore').textContent = `${engine.score}`;
       renderNightFeast();
       renderShipyard();
+      renderMarket();
     });
     grid.appendChild(c);
   }
@@ -745,11 +780,17 @@ const HOTSPOT_META = {
   },
 };
 
-function openDockHotspot(name) {
+let dockOpener = null;
+function openDockHotspot(name, opener) {
   const meta = HOTSPOT_META[name];
   if (!meta) return;
   const isEn = getLang() === 'en';
-  audio.playCharacterMotif(meta.speaker);
+  stopBoatSongTimers();
+  audio.playWoodClick(0.95);
+  if (name === 'shipyard') {
+    renderMarket();
+    renderShipyard();
+  }
   $('ddAvatar').src = meta.avatar;
   $('ddTitle').textContent = isEn && meta.titleEn ? meta.titleEn : meta.title;
   $('ddQuote').textContent = isEn && meta.quoteEn ? meta.quoteEn : meta.quote;
@@ -759,18 +800,20 @@ function openDockHotspot(name) {
   $('paneShipyard').classList.toggle('hidden', name !== 'shipyard');
   $('paneDraft').classList.toggle('hidden', name !== 'draft');
   $('dockDrawer').classList.remove('hidden');
+  dockOpener = opener;
+  $('dockDrawerBody').scrollTop = 0;
+  $('btnCloseDrawer').focus({ preventScroll: true });
 }
 
 // 唱响《云间夜泊船歌》并在大仓桥月色水面上同步飘出四句诗意唱词！
 let boatSongTimers = [];
-let dockAutoSongTimer = null;
 function stopBoatSongTimers() {
-  clearTimeout(dockAutoSongTimer);
-  dockAutoSongTimer = null;
+  audio.stopBoatSong();
   boatSongTimers.forEach((tm) => clearTimeout(tm));
   boatSongTimers = [];
   const box = $('boatSongLyric');
   if (box) box.classList.add('hidden');
+  $('btnBoatSong').textContent = t('boatSongBtn');
 }
 function playBoatSongWithLyrics() {
   stopBoatSongTimers();
@@ -838,7 +881,6 @@ function renderLifeVignette() {
       engine.build.extraTime += 12;
     }
     audio.playSynergy();
-    if (audio.playVoice) audio.playVoice('pier', 0.48);
     acts.innerHTML = '';
     res.textContent = `✦ ${opt.result}`;
     res.classList.remove('hidden');
@@ -859,14 +901,21 @@ function renderLifeVignette() {
 function closeDockDrawer() {
   audio.playWoodClick(0.95);
   $('dockDrawer').classList.add('hidden');
+  dockOpener?.focus({ preventScroll: true });
+  dockOpener = null;
 }
 
 document.querySelectorAll('[data-hotspot]').forEach((b) => {
-  b.addEventListener('click', () => openDockHotspot(b.dataset.hotspot));
+  b.addEventListener('click', () => openDockHotspot(b.dataset.hotspot, b));
 });
 $('btnCloseDrawer').addEventListener('click', closeDockDrawer);
 
-function handleNightEnd() {
+function handleNightEnd(settlement) {
+  clearDiveInput();
+  clearTimeout(calloutTimer);
+  clearInterval(calloutTypeTimer);
+  $('liveCallout').classList.add('hidden');
+  $('relicToast').classList.add('hidden');
   audio.playCoin();
   audio.setMode('dock');
   updateMusicBtn();
@@ -883,9 +932,15 @@ function handleNightEnd() {
   const nextWaterName = isEn ? (t('waters')[nextWaterIdx] || nextWater.name) : nextWater.name;
   const bestDef = lastNightBestRelic ? RELICS[lastNightBestRelic] : null;
   const bestName = bestDef ? (isEn ? (RELIC_NAMES_EN[lastNightBestRelic] || bestDef.name) : bestDef.name) : '';
-  const haulTxt = isEn
+  let haulTxt = isEn
     ? `Tonight +${engine.nightScore} Ag · Relics ${engine.museum.size}/6 · Clues ${engine.cluesFound.size}/4`
     : `今夜收获 +${engine.nightScore}两 · 馆藏 ${engine.museum.size}/6 · 铁证 ${engine.cluesFound.size}/4`;
+  if (settlement?.lost > 0 || settlement?.evidenceLost) {
+    haulTxt += isEn ? ` · Emergency haul +${settlement.payout} Ag` : ` · 抢救入账 ${settlement.payout} 两`;
+    if (settlement.evidenceLost) haulTxt += isEn ? ' · Lifeline left underwater' : ' · 断索留在水下';
+  } else if (engine.day === 1 && engine.cluesFound.has('clue_rope')) {
+    haulTxt += isEn ? ' · Xiūyě ridge approach charted' : ' · 已标出秀野石脊入口';
+  }
   $('elDraftKicker').textContent = bestDef
     ? (isEn
         ? `✦ NIGHT ${engine.day} · SALVAGED 「${bestName}」 · ${haulTxt} ✦`
@@ -912,10 +967,7 @@ function handleNightEnd() {
   renderMarket();
   renderShipyard();
   $('dockDrawer').classList.add('hidden');
-  // 归航踏上仓城古渡瞬间，自动轻轻响起仓城夜市水乡人声 +《云间夜泊船歌》与月色飘浮歌词！
   stopBoatSongTimers();
-  audio.playVoice('pier', 0.52);
-  dockAutoSongTimer = setTimeout(() => playBoatSongWithLyrics(), 3800);
 
   // 随机抽取 3 张尚未满级的肉鸽流派卡
   const pool = ROGUE_CARDS.filter((c) => !(c.id === 'twin_hook' && engine.build.twinHook));
@@ -924,15 +976,16 @@ function handleNightEnd() {
   grid.innerHTML = '';
 
   for (const card of shuffled) {
-    const el = document.createElement('div');
+    const el = document.createElement('button');
+    el.type = 'button';
     el.className = 'rogue-card tarot-card';
     el.innerHTML = `
-      <div>
-        <div class="rc-top"><span class="rc-icon">${card.icon}</span><span class="rc-tag">${card.tag}</span></div>
-        <h3>${card.name}</h3>
-        <p>${card.desc}</p>
-      </div>
-      <div class="rc-pick">${isEn ? 'Equip Relic Build & Sail Next Night →' : '装备此流派并启航下一夜 →'}</div>
+      <span>
+        <span class="rc-top"><span class="rc-icon">${card.icon}</span><span class="rc-tag">${card.tag}</span></span>
+        <strong class="rc-name">${card.name}</strong>
+        <span class="rc-description">${card.desc}</span>
+      </span>
+      <span class="rc-pick">${isEn ? 'Equip Relic Build & Sail Next Night →' : '装备此流派并启航下一夜 →'}</span>
     `;
     el.addEventListener('click', () => {
       stopBoatSongTimers();
@@ -941,6 +994,7 @@ function handleNightEnd() {
       renderBuildBadges();
       audio.playSynergy();
       $('dockDrawer').classList.add('hidden');
+      dockOpener = null;
       $('draftOverlay').classList.add('hidden');
       engine.day += 1;
       engine.startNight((engine.day - 1) % WATERS.length);
@@ -953,6 +1007,7 @@ function handleNightEnd() {
 }
 
 function openJournal() {
+  clearDiveInput();
   engine.running = false;
   const isEn = getLang() === 'en';
   $('jnKicker').textContent = isEn ? '✦ SONGJIANG CHRONICLE · QUESTS & BONDS ✦' : '✦ 云间沉光手札 · 主线任务与人物关系 ✦';
@@ -963,13 +1018,13 @@ function openJournal() {
 
   const quests = isEn
     ? [
-        { day: 1, title: 'Act I · Survey Ming Dacang Bridge', desc: 'Raise grandfather’s clues & reach Night 1 silver goal (1,800 Ag).' },
+        { day: 1, title: 'Act I · Survey Dacang Bridge', desc: 'Look for the mark on the bronze mirror, then bring the lifeline to Shen to chart a route through Xiuye.' },
         { day: 2, title: 'Act II · Truth of Xiuye Rapids', desc: 'Investigate the severed lifeline from 12 years ago & choose your path.' },
         { day: 3, title: 'Act III · Expose Smuggling in Guangfulin', desc: 'Join Curator Chen to thwart Gu Qingyuan’s forged export permits.' },
         { day: 4, title: 'Act IV · Final Intercept at Sheshan', desc: 'Stop the smuggling barge beneath Fangta Pagoda & reclaim the relics.' },
       ]
     : [
-        { day: 1, title: '第一幕 · 勘察明代大仓桥', desc: '深潜打捞祖父林远舟留下的唐代铜镜暗记，达成首夜 1800 两目标。' },
+        { day: 1, title: '第一幕 · 勘察大仓桥', desc: '看清唐代铜镜背后的暗记，把断索带回船交给沈伯，就能从石脊进入秀野深潭。' },
         { day: 2, title: '第二幕 · 查明秀野断缆真相', desc: '揭开十二年前暴雨夜救生缆被割断的旧案，抉择护宝或商道。' },
         { day: 3, title: '第三幕 · 广富林反目护宝', desc: '携手陈老馆长当面戳穿顾清远伪造海外借展批文的走私阴谋。' },
         { day: 4, title: '第四幕 · 佘山方塔终局截船', desc: '在北宋方塔与西佘山天文台水域拦下走私暗船，守护四千年文脉。' },
@@ -977,8 +1032,10 @@ function openJournal() {
   const qBox = $('journalQuests');
   qBox.innerHTML = '';
   for (const q of quests) {
-    const cls = engine.day > q.day ? 'done' : engine.day === q.day ? 'active' : '';
-    const tag = engine.day > q.day ? (isEn ? ' ✓ Done' : ' ✓ 已完成') : engine.day === q.day ? (isEn ? ' · Active' : ' · 进行中') : (isEn ? ' · Locked' : ' · 待解锁');
+    const missedLifeline = q.day === 1 && engine.day > 1 && !engine.cluesFound.has('clue_rope');
+    const cls = missedLifeline ? '' : engine.day > q.day ? 'done' : engine.day === q.day ? 'active' : '';
+    const tag = missedLifeline ? (isEn ? ' · Lifeline unrecovered' : ' · 断索未交回')
+      : engine.day > q.day ? (isEn ? ' ✓ Done' : ' ✓ 已完成') : engine.day === q.day ? (isEn ? ' · Active' : ' · 进行中') : (isEn ? ' · Locked' : ' · 待解锁');
     const div = document.createElement('div');
     div.className = `quest-item ${cls}`;
     div.innerHTML = `<strong>${q.title}<span style="opacity:.75;font-weight:500">${tag}</span></strong><p>${q.desc}</p>`;
@@ -1036,6 +1093,7 @@ function openJournal() {
 }
 
 function openMuseum() {
+  clearDiveInput();
   engine.running = false;
   const isEn = getLang() === 'en';
   const mk = document.querySelector('#museumOverlay .kicker');
@@ -1133,8 +1191,7 @@ function showFinale() {
 
   $('finaleOverlay').classList.remove('hidden');
   audio.playSynergy();
-  // v104 终局结算响起催泪《云间夜泊船歌》独奏洞箫 + 无词女声吟唱，情感收尾封神！
-  setTimeout(() => { if (!$('finaleOverlay').classList.contains('hidden')) audio.playBoatSong(); }, 650);
+  if (ending.code.startsWith('SECRET TRUE ENDING S')) audio.playBoatSong({ full: true });
 }
 
 function exportPoster() {
@@ -1195,7 +1252,7 @@ function exportPoster() {
 function startGame() {
   stopBoatSongTimers();
   audio.unlock();
-  audio.startBGM();
+  audio.startSoundscape();
   const rawName = ($('inputBoatName')?.value || '').trim();
   boatCustomName = rawName || '云间破浪号';
   $('titleOverlay').classList.add('hidden');
@@ -1238,14 +1295,33 @@ $('btnCloseMuseum').addEventListener('click', () => {
   $('museumOverlay').classList.add('hidden');
   if (engine.timeLeft > 0) engine.running = true;
 });
+const returnDialog = $('returnDialog');
 $('btnDockEarly').addEventListener('click', () => {
   if (!engine.running) return;
   audio.playWoodClick(1.0);
+  const preview = engine.getReturnPreview();
+  if (preview.atBoat || !preview.cargoCount) {
+    engine.endNight();
+    return;
+  }
+  const isEn = getLang() === 'en';
+  $('returnTitle').textContent = isEn ? 'Call for an emergency return?' : '请沈伯接应归航？';
+  $('returnSummary').textContent = isEn
+    ? `Shen can salvage ${preview.payout} of ${preview.cargoValue} silver from your basket.${preview.evidenceLost ? ' The lifeline will be left behind.' : ''} Swim to the boat for a full haul.`
+    : `沈伯能抢救渔篓中的 ${preview.payout} 两（原估价 ${preview.cargoValue} 两）。${preview.evidenceLost ? '断索会留在水下。' : ''}游回船底可完整交割。`;
+  $('returnCancel').textContent = isEn ? 'Keep diving' : '继续潜游';
+  $('returnConfirm').textContent = isEn ? 'Call Shen' : '请求接应';
+  clearDiveInput();
   engine.running = false;
-  engine.timeLeft = 0;
-  handleNightEnd();
+  returnDialog.returnValue = 'cancel';
+  returnDialog.showModal();
+});
+returnDialog.addEventListener('close', () => {
+  engine.running = true;
+  if (returnDialog.returnValue === 'confirm') engine.endNight();
 });
 $('btnGuide').addEventListener('click', () => {
+  clearDiveInput();
   engine.running = false;
   $('guideOverlay').classList.remove('hidden');
 });
@@ -1292,13 +1368,29 @@ renderTitleHallOfFame();
 // 键鼠顶级动作操控：WASD 自由潜游 / 左键 360° 鱼叉(长按蓄力) / 空格或右键 无敌冲刺闪避 / Q 撒网 / E 凝神慢镜 / F 青玉声呐 / J 志略 / M 静音 / Esc 关弹窗
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+  if (returnDialog.open) return;
+  const dockDrawer = $('dockDrawer');
+  if (!dockDrawer.classList.contains('hidden')) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDockDrawer();
+    } else if (e.key === 'Tab') {
+      const buttons = Array.from(dockDrawer.querySelectorAll('button:not(:disabled)'))
+        .filter((button) => button.getClientRects().length > 0);
+      const edge = e.shiftKey ? buttons.at(0) : buttons.at(-1);
+      if (document.activeElement === edge || !dockDrawer.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? buttons.at(-1) : buttons.at(0))?.focus();
+      }
+    }
+    return;
+  }
   const k = e.key.toLowerCase();
   engine.keys[k] = true;
   if (e.key === 'Escape') {
     if (!$('journalOverlay').classList.contains('hidden')) { $('btnCloseJournal')?.click(); return; }
     if (!$('museumOverlay').classList.contains('hidden')) { $('btnCloseMuseum')?.click(); return; }
     if (!$('guideOverlay').classList.contains('hidden')) { $('btnCloseGuide')?.click(); return; }
-    if (!$('dockDrawer').classList.contains('hidden')) { closeDockDrawer(); return; }
   }
   // v95 顶级叙事体验：视觉小说剧情页支持 Space / Enter 丝滑推进下一句（无抉择按钮时）
   if ((e.code === 'Space' || e.key === 'Enter') && !$('vnOverlay').classList.contains('hidden') && !e.repeat) {
@@ -1334,14 +1426,19 @@ $('btnJadeSonar')?.addEventListener('click', () => {
 window.addEventListener('keyup', (e) => {
   engine.keys[e.key.toLowerCase()] = false;
 });
-// v93 3A 生命周期防护：失焦清按键防卡死、切标签页自动暂停倒计时与氧气消耗！
-window.addEventListener('blur', () => {
+function clearDiveInput() {
   for (const k in engine.keys) engine.keys[k] = false;
-  if (engine.charging) { engine.charging = false; engine.charge = 0; }
-});
+  canvasTouch = null;
+  canvasFirePointer = null;
+  touchFirePointer = null;
+  engine.touchSteer.active = false;
+  cancelCharge();
+}
+window.addEventListener('blur', clearDiveInput);
 let pausedByTabHide = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    clearDiveInput();
     if (engine.running) {
       pausedByTabHide = true;
       engine.running = false;
@@ -1355,22 +1452,43 @@ document.addEventListener('visibilitychange', () => {
       $('finaleOverlay').classList.contains('hidden') &&
       $('journalOverlay').classList.contains('hidden') &&
       $('museumOverlay').classList.contains('hidden') &&
-      $('guideOverlay').classList.contains('hidden')
+      $('guideOverlay').classList.contains('hidden') && !returnDialog.open
     ) {
       engine.running = true;
     }
   }
 });
 
-canvas.addEventListener('pointermove', (e) => {
+let canvasTouch = null;
+let canvasFirePointer = null;
+let touchFirePointer = null;
+
+function canvasPoint(e) {
   const rect = canvas.getBoundingClientRect();
-  const mx = e.clientX - rect.left;
-  const my = e.clientY - rect.top;
-  engine.onPointerMove(mx, my);
-  if (e.pointerType === 'touch' && engine.touchSteer.active) {
-    engine.touchSteer.x = mx;
-    engine.touchSteer.y = my;
+  return {
+    x: (e.clientX - rect.left) * engine.w / rect.width,
+    y: (e.clientY - rect.top) * engine.h / rect.height,
+  };
+}
+
+function cancelCharge() {
+  engine.charging = false;
+  engine.charge = 0;
+  engine.chargeReadyPlayed = false;
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch' && canvasTouch?.id !== e.pointerId) return;
+  const { x, y } = canvasPoint(e);
+  engine.onPointerMove(x, y);
+  if (e.pointerType !== 'touch') return;
+  if (!canvasTouch.dragging && Math.hypot(e.clientX - canvasTouch.x, e.clientY - canvasTouch.y) >= 10) {
+    canvasTouch.dragging = true;
+    if (canvasTouch.action === 'charge') cancelCharge();
+    engine.touchSteer.active = true;
   }
+  engine.touchSteer.x = x;
+  engine.touchSteer.y = y;
 });
 canvas.addEventListener('pointerleave', () => {
   engine.hoveredTarget = null;
@@ -1378,55 +1496,109 @@ canvas.addEventListener('pointerleave', () => {
 });
 // 开场主画面也响应鼠标微距 3D 视差探视
 window.addEventListener('pointermove', (e) => {
-  if (!engine.running) {
-    const rect = canvas.getBoundingClientRect();
-    engine.mouse.x = e.clientX - rect.left;
-    engine.mouse.y = e.clientY - rect.top;
-  }
+  if (!engine.running && e.pointerType !== 'touch') Object.assign(engine.mouse, canvasPoint(e));
 });
-canvas.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  engine.triggerDash();
-});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
+  if (!engine.running) return;
   if (e.button === 2) {
     engine.triggerDash();
     return;
   }
-  const rect = canvas.getBoundingClientRect();
-  engine.mouse.x = e.clientX - rect.left;
-  engine.mouse.y = e.clientY - rect.top;
+  if (e.button !== 0 || canvasTouch || canvasFirePointer !== null) return;
+  const { x, y } = canvasPoint(e);
+  engine.onPointerMove(x, y);
+  canvas.setPointerCapture(e.pointerId);
   if (e.pointerType === 'touch') {
-    engine.touchSteer.active = true;
-    engine.touchSteer.x = engine.mouse.x;
-    engine.touchSteer.y = engine.mouse.y;
+    const deferredTap = engine.weapon === 'net' || ['stele', 'boat'].includes(engine.hoveredTarget?.kind);
+    const action = touchFirePointer !== null ? null : deferredTap ? 'tap' : 'charge';
+    canvasTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false, action };
+    if (action === 'charge') engine.beginPress();
+  } else {
+    canvasFirePointer = e.pointerId;
+    engine.beginPress();
   }
-  engine.beginPress();
 });
-window.addEventListener('pointerup', (e) => {
-  engine.touchSteer.active = false;
-  if (e.button !== 2) engine.releasePress();
-});
+
+function finishCanvasPointer(e, cancelled) {
+  if (canvasTouch?.id === e.pointerId) {
+    const { action, dragging } = canvasTouch;
+    canvasTouch = null;
+    engine.touchSteer.active = false;
+    if (action && !dragging) {
+      if (cancelled) cancelCharge();
+      else {
+        if (action === 'tap') engine.beginPress();
+        engine.releasePress();
+      }
+    }
+  } else if (canvasFirePointer === e.pointerId) {
+    canvasFirePointer = null;
+    if (cancelled) cancelCharge();
+    else engine.releasePress();
+  }
+}
+canvas.addEventListener('pointerup', (e) => finishCanvasPointer(e, false));
+canvas.addEventListener('pointercancel', (e) => finishCanvasPointer(e, true));
+canvas.addEventListener('lostpointercapture', (e) => finishCanvasPointer(e, true));
 
 // v90 触屏设备虚拟摇杆与动作键绑定（PC 端自动隐藏）
 document.querySelectorAll('[data-tkey]').forEach((btn) => {
   const k = btn.dataset.tkey;
-  const down = (e) => { e.preventDefault(); e.stopPropagation(); engine.keys[k] = true; };
-  const up = (e) => { e.preventDefault(); e.stopPropagation(); engine.keys[k] = false; };
-  btn.addEventListener('pointerdown', down);
+  let heldBy = null;
+  btn.addEventListener('pointerdown', (e) => {
+    if (!engine.running || heldBy !== null) return;
+    e.preventDefault();
+    heldBy = e.pointerId;
+    btn.setPointerCapture(e.pointerId);
+    engine.keys[k] = true;
+  });
+  const up = (e) => {
+    if (heldBy !== e.pointerId) return;
+    heldBy = null;
+    engine.keys[k] = false;
+  };
   btn.addEventListener('pointerup', up);
-  btn.addEventListener('pointerleave', up);
   btn.addEventListener('pointercancel', up);
+  btn.addEventListener('lostpointercapture', up);
 });
-$('tBtnFire')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); engine.beginPress(); });
-$('tBtnFire')?.addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); engine.releasePress(); });
+const touchFire = $('tBtnFire');
+touchFire?.addEventListener('pointerdown', (e) => {
+  if (!engine.running || touchFirePointer !== null || engine.charging) return;
+  e.preventDefault();
+  touchFirePointer = e.pointerId;
+  touchFire.setPointerCapture(e.pointerId);
+  audio.unlock();
+  engine.beginPress();
+});
+function finishTouchFire(e, cancelled) {
+  if (touchFirePointer !== e.pointerId) return;
+  touchFirePointer = null;
+  if (cancelled) cancelCharge();
+  else engine.releasePress();
+}
+touchFire?.addEventListener('pointerup', (e) => finishTouchFire(e, false));
+touchFire?.addEventListener('pointercancel', (e) => finishTouchFire(e, true));
+touchFire?.addEventListener('lostpointercapture', (e) => finishTouchFire(e, true));
 $('tBtnDash')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); engine.triggerDash(); });
 $('tBtnSonar')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); audio.unlock(); engine.triggerJadeSonar(); });
 
+const touchMedia = matchMedia('(pointer: coarse)');
+const compactHud = matchMedia('(max-width: 700px), (max-width: 950px) and (max-height: 520px)');
+function measureHud() {
+  const canvasHeight = canvas.getBoundingClientRect().height;
+  if (canvasHeight > 0) engine.hudInset = $('hudTop').getBoundingClientRect().bottom * engine.h / canvasHeight;
+}
 function handleResize() {
+  clearDiveInput();
   engine.resize(window.innerWidth, window.innerHeight);
+  engine.touchUi = touchMedia.matches;
+  engine.compactHud = compactHud.matches;
+  measureHud();
 }
 window.addEventListener('resize', handleResize);
+touchMedia.addEventListener('change', handleResize);
+new ResizeObserver(measureHud).observe($('hudTop'));
 handleResize();
 // 开场背后直接跑着生机勃勃的广富林水下世界！
 engine.waterIdx = 2;

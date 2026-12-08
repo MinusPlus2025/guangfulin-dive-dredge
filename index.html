@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="description" content="化身松江船匠林川，提灯深潜 48 米广富林水下沉城：融合自由潜游、十二年旧案探案、四鳃鲈皇 Boss 战与 5 首电影级国风原声。" />
   <meta property="og:title" content="广富林·沉光捕捞｜松江水下动作探索与四千年探案肉鸽" />
   <meta property="og:description" content="明代大仓桥、秀野四鳃鲈、广富林沉城、佘山方塔——提灯入渊，把十二年前的真相捞出水面！免安装点击即玩。" />
@@ -10,7 +10,8 @@
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <title>广富林·沉光捕捞｜松江水下动作捕捞与肉鸽构筑</title>
-  <link rel="stylesheet" href="style.css?v=97" />
+  <link rel="icon" href="assets/sprites/logo_emblem.png" type="image/png" />
+  <link rel="stylesheet" href="style.css?v=105" />
 </head>
 <body>
   <div id="app">
@@ -39,26 +40,28 @@
       <nav id="waterNav" class="water-nav" aria-label="松江四大实景水域"></nav>
 
       <div class="hud-right">
-        <div id="elComboPill" class="combo-pill hidden">连击 <strong id="elCombo">×2</strong></div>
-        <div class="score-pill"><span>纹银</span><strong id="elScore">0</strong></div>
-        <button id="btnJournal" class="tool-btn" type="button">📜 志略</button>
-        <button id="btnMuseum" class="tool-btn" type="button">图鉴 <span id="elMuseum">0/6</span></button>
-        <button id="btnDockEarly" class="tool-btn" type="button" title="提前返航回仓城夜泊">⚓ 归航</button>
-        <button id="btnGuide" class="tool-btn guide-btn" type="button">? 玩法指引</button>
-        <button id="btnLang" class="tool-btn lang-btn" type="button" title="Switch Language">EN</button>
-        <button id="btnMute" class="tool-btn" type="button">琴音</button>
+        <div class="hud-readouts">
+          <div id="elComboPill" class="combo-pill hidden">连击 <strong id="elCombo">×2</strong></div>
+          <div class="score-pill"><span>纹银</span><strong id="elScore">0</strong></div>
+        </div>
+        <div class="hud-tools">
+          <button id="btnJournal" class="tool-btn" type="button">📜 志略</button>
+          <button id="btnMuseum" class="tool-btn" type="button">图鉴 <span id="elMuseum">0/6</span></button>
+          <button id="btnDockEarly" class="tool-btn" type="button" title="提前返航回仓城夜泊">⚓ 归航</button>
+          <button id="btnGuide" class="tool-btn guide-btn" type="button">? 玩法指引</button>
+          <button id="btnLang" class="tool-btn lang-btn" type="button" title="Switch Language">EN</button>
+          <button id="btnMute" class="tool-btn" type="button">琴音</button>
+        </div>
+      </div>
+      <div id="bountyBar" class="bounty-bar hidden">
+        <span class="bounty-icon" aria-hidden="true">📜</span>
+        <span id="elBountyText">雅宴急单：活捕 3 条四鳃鲈</span>
+        <strong id="elBountyProg">0/3</strong>
+        <span id="elBountyReward" class="bounty-rew">+480两</span>
       </div>
       <!-- 实时黄金狂潮充能进度条 -->
       <div class="fever-bar-track"><div id="elFeverFill" class="fever-bar-fill"></div></div>
     </header>
-
-    <!-- 左上角：实时松江雅宴悬赏令 -->
-    <div id="bountyBar" class="bounty-bar hidden">
-      <span class="bounty-icon">📜</span>
-      <span id="elBountyText">雅宴急单：活捕 3 条四鳃鲈</span>
-      <strong id="elBountyProg">0/3</strong>
-      <span id="elBountyReward" class="bounty-rew">+480两</span>
-    </div>
 
     <!-- 新手 3 步实时互动指引条（随玩家真实操作逐条解锁，学完自动消失） -->
     <div id="tutCoach" class="tut-coach hidden">
@@ -96,7 +99,7 @@
     </section>
 
     <!-- 局内实时角色实景剧情气泡（游玩中绝不打断操作，边捕捞边听角色讲述松江真实历史与实时反击！） -->
-    <div id="liveCallout" class="live-callout hidden">
+    <div id="liveCallout" class="live-callout hidden" role="status">
       <img id="lcAvatar" src="" alt="" />
       <div class="lc-body">
         <div class="lc-head"><strong id="lcName">沈伯</strong><span id="lcHistTag">明嘉靖 · 大仓桥</span></div>
@@ -126,19 +129,19 @@
     </div>
 
     <!-- v90 手机/平板触屏自适应极简虚拟操作（PC 键鼠端完全隐藏零干扰！） -->
-    <div id="touchControls" class="touch-controls" aria-label="触屏虚拟控制">
+    <div id="touchControls" class="touch-controls" role="group" aria-label="触屏控制">
       <div class="touch-dpad">
-        <button type="button" class="td-btn td-up" data-tkey="w">▲</button>
+        <button type="button" class="td-btn td-up" data-tkey="w" aria-label="上浮">▲</button>
         <div class="td-mid">
-          <button type="button" class="td-btn" data-tkey="a">◀</button>
-          <button type="button" class="td-btn" data-tkey="d">▶</button>
+          <button type="button" class="td-btn" data-tkey="a" aria-label="向左游">◀</button>
+          <button type="button" class="td-btn" data-tkey="d" aria-label="向右游">▶</button>
         </div>
-        <button type="button" class="td-btn td-down" data-tkey="s">▼</button>
+        <button type="button" class="td-btn td-down" data-tkey="s" aria-label="下潜">▼</button>
       </div>
       <div class="touch-acts">
-        <button type="button" id="tBtnSonar" class="ta-btn ta-sonar">◎ 声呐</button>
-        <button type="button" id="tBtnDash" class="ta-btn ta-dash">⚡ 冲刺</button>
-        <button type="button" id="tBtnFire" class="ta-btn ta-fire">🔱 蓄力叉</button>
+        <button type="button" id="tBtnSonar" class="ta-btn ta-sonar"><span aria-hidden="true">◎</span> <span data-touch-label>声呐</span></button>
+        <button type="button" id="tBtnDash" class="ta-btn ta-dash"><span aria-hidden="true">⚡</span> <span data-touch-label>冲刺</span></button>
+        <button type="button" id="tBtnFire" class="ta-btn ta-fire"><span aria-hidden="true">🔱</span> <span data-touch-label>蓄力叉</span></button>
       </div>
     </div>
 
@@ -249,7 +252,7 @@
         <div class="dock-scene-hint">点击实景码头上的人物或灯笼即可互动：赴苏晚晴夜宴、探桥洞奇遇、找沈伯换船倒货，或点「林川」选流派起航</div>
 
         <!-- 实景交互浮窗（点击任意人物/灯笼在场景内轻盈展开，关闭即回码头全景） -->
-        <div id="dockDrawer" class="dock-drawer hidden">
+        <div id="dockDrawer" class="dock-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="ddTitle">
           <div class="dock-drawer-head">
             <div class="dock-drawer-who">
               <img id="ddAvatar" src="assets/char_suwanqing.jpg" alt="" class="dd-avatar" />
@@ -261,43 +264,45 @@
             <button id="btnCloseDrawer" type="button" class="tool-btn">回到码头 ✕</button>
           </div>
 
-          <div id="paneLife" class="drawer-pane hidden">
-            <div class="dilemma-stage">
-              <div id="lifeTitle" class="dl-title">🍵 大仓桥头 · 一碗热黄酒与葱油面</div>
-              <p id="lifeDesc" class="dl-desc"></p>
-              <div id="lifeActions" class="dl-actions"></div>
-              <div id="lifeResult" class="dl-result hidden"></div>
-            </div>
-          </div>
-
-          <div id="paneFeast" class="drawer-pane hidden">
-            <div id="feastGrid" class="spatial-card-row"></div>
-          </div>
-
-          <div id="paneEvent" class="drawer-pane hidden">
-            <div id="dilemmaBox" class="dilemma-stage">
-              <div id="dlTitle" class="dl-title">◈ 意外奇遇</div>
-              <p id="dlDesc" class="dl-desc"></p>
-              <div id="dlActions" class="dl-actions"></div>
-              <div id="dlResult" class="dl-result hidden"></div>
-            </div>
-          </div>
-
-          <div id="paneShipyard" class="drawer-pane hidden">
-            <div class="shipyard-split">
-              <div>
-                <div id="lblShipyardBoats" class="mini-label">⛵ 换购松江名船 &amp; 捕捞神兵</div>
-                <div id="shipyardGrid" class="spatial-card-row compact"></div>
-              </div>
-              <div>
-                <div class="mini-label"><span id="lblShipyardMarket">📦 仓城特产行情</span> · <span id="elMarketHint">行情波动中</span></div>
-                <div id="marketGrid" class="spatial-card-row compact"></div>
+          <div id="dockDrawerBody" class="dock-drawer-body">
+            <div id="paneLife" class="drawer-pane hidden">
+              <div class="dilemma-stage">
+                <div id="lifeTitle" class="dl-title">🍵 大仓桥头 · 一碗热黄酒与葱油面</div>
+                <p id="lifeDesc" class="dl-desc"></p>
+                <div id="lifeActions" class="dl-actions"></div>
+                <div id="lifeResult" class="dl-result hidden"></div>
               </div>
             </div>
-          </div>
 
-          <div id="paneDraft" class="drawer-pane hidden">
-            <div id="draftCards" class="tarot-row"></div>
+            <div id="paneFeast" class="drawer-pane hidden">
+              <div id="feastGrid" class="spatial-card-row"></div>
+            </div>
+
+            <div id="paneEvent" class="drawer-pane hidden">
+              <div id="dilemmaBox" class="dilemma-stage">
+                <div id="dlTitle" class="dl-title">◈ 意外奇遇</div>
+                <p id="dlDesc" class="dl-desc"></p>
+                <div id="dlActions" class="dl-actions"></div>
+                <div id="dlResult" class="dl-result hidden"></div>
+              </div>
+            </div>
+
+            <div id="paneShipyard" class="drawer-pane hidden">
+              <div class="shipyard-split">
+                <div>
+                  <div id="lblShipyardBoats" class="mini-label">⛵ 换购松江名船 &amp; 捕捞神兵</div>
+                  <div id="shipyardGrid" class="spatial-card-row compact"></div>
+                </div>
+                <div>
+                  <div class="mini-label"><span id="lblShipyardMarket">📦 仓城特产行情</span> · <span id="elMarketHint">行情波动中</span></div>
+                  <div id="marketGrid" class="spatial-card-row compact"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="paneDraft" class="drawer-pane hidden">
+              <div id="draftCards" class="tarot-row"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -400,6 +405,15 @@
       </div>
     </section>
 
-    <script type="module" src="js/app.js?v=104"></script>
+    <dialog id="returnDialog" aria-labelledby="returnTitle" aria-describedby="returnSummary">
+      <h2 id="returnTitle">请求接应</h2>
+      <p id="returnSummary">立即结束本夜潜游。</p>
+      <form method="dialog">
+        <button id="returnCancel" type="submit" class="btn-cta" value="cancel" autofocus>继续潜游</button>
+        <button id="returnConfirm" type="submit" class="tool-btn" value="confirm">请求接应</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="js/app.js?v=105"></script>
 </body>
 </html>

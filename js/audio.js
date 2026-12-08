@@ -1,20 +1,10 @@
-// 《广富林·沉光捕捞》v40 电影级「留白与剧情叙事音景」引擎（对标《旷野之息》《渔帆暗涌》）
-// 彻底告别吵闹循环配乐！核心设计哲学：
-// 1. 留白与真实自然水底声景（轻柔江流、深水低频暗涌、浮升气泡）为底，绝不一直循环放歌！
-// 2. 仅在关键剧情节点与高光时刻「优雅渐入一段乐句，随后自然消融回宁静水声」：
-//    - 幕间剧情对话：极轻柔的电影级暖弦铺底（极低音量不抢戏），第三幕顾清远反目触发震心低锣
-//    - 潜入新水域：奏响 1 段该松江地标专属短乐章（8~10秒），随后淡出归于宁静潜游
-//    - 首次潜入 25m 广富林深渊：触发 1 声悠远深水青铜编钟
-//    - 出土松江传世文物 / 满载回船：奏响清透玉磬/竖琴短乐句
-//    - 秀野巨型四鳃鲈皇现身：紧张战乐动态渐入，击败瞬间收尾归于平静！
+// 水声、夜市与操作反馈构成底层声景。作曲只用于入水、交战和船歌段落。
 
 const CUE_URLS = {
-  cutscene: './assets/audio/bgm_cutscene.mp3?v=75',
   act1: './assets/audio/bgm_act1_cangcheng.mp3?v=86',
   act2: './assets/audio/bgm_act2_xiuye.mp3?v=87',
   act3: './assets/audio/bgm_act3_guangfulin.mp3?v=75',
   act4: './assets/audio/bgm_act4_sheshan.mp3?v=75',
-  dock: './assets/audio/bgm_dock.mp3?v=75',
   boatsong: './assets/audio/song_boatman.mp3?v=86',
 };
 
@@ -39,7 +29,6 @@ const VO_URLS = {
   shenbo: './assets/audio/vo_shenbo.mp3?v=68',
   su: './assets/audio/vo_su.mp3?v=68',
   gu: './assets/audio/vo_gu.mp3?v=68',
-  chant: './assets/audio/vo_chant.mp3?v=68',
   pier: './assets/audio/vo_pier.mp3?v=68',
 };
 
@@ -73,7 +62,7 @@ export class DredgeAudio {
     this.currentSource = null;
     this.currentGain = null;
     this.fadeOutTimer = null;
-    this.deepBellPlayed = false;
+    this.cueRevision = 0;
     this.bossMusicActive = false;
   }
 
@@ -153,12 +142,10 @@ export class DredgeAudio {
       .then((ab) => this.ctx.decodeAudioData(ab))
       .then((buf) => {
         map.set(key, buf);
-        if (cacheKey === `bgm:${this.mode}` && this.started && !this.currentSource) {
-          this._playStoryCue(this.mode, 30, true, this.mode === 'cutscene' ? 0.68 : 0.74);
-        }
         return buf;
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => this.loadingPromises.delete(cacheKey));
     this.loadingPromises.set(cacheKey, p);
     return p;
   }
@@ -191,19 +178,21 @@ export class DredgeAudio {
     src.start();
   }
 
-  startBGM() {
+  startSoundscape() {
     this.unlock();
     this.started = true;
-    this._playStoryCue(this.mode, 30, true, this.mode === 'cutscene' ? 0.68 : 0.74);
   }
 
-  // 切换剧情段落：先奏响该水域专属「听觉地标签名音」，再柔化渐入 13 秒主题乐句，随后优雅留白呼吸！
   setMode(newMode) {
-    this.mode = CUE_URLS[newMode] ? newMode : 'act1';
-    this.deepBellPlayed = false;
+    this.mode = newMode;
+    this.cueRevision += 1;
+    this._stopCurrentCue(0.45);
+    this.stopVoice();
     this.bossMusicActive = false;
+    this.state = { boss: false, fever: false, bulletTime: false, depth: 0 };
     if (this.ctx && this.waterFilter && this.waterGain) {
       const now = this.ctx.currentTime;
+      this.masterFilter.frequency.setTargetAtTime(16000, now, 0.18);
       const wf = this.mode === 'act2' ? 1180 : this.mode === 'act3' ? 200 : this.mode === 'act4' ? 480 : this.mode === 'dock' ? 260 : 360;
       const wg = this.mode === 'act2' ? 0.21 : this.mode === 'cutscene' ? 0.06 : this.mode === 'act3' ? 0.14 : 0.11;
       this.waterFilter.frequency.setTargetAtTime(wf, now, 0.35);
@@ -211,15 +200,7 @@ export class DredgeAudio {
     }
     if (this.started && this.ctx) {
       this._updateAmbienceMix();
-      // 四大水域切换瞬间的辨识度听觉签名（耳朵一秒听出换场景！）
-      if (this.mode === 'act2') this.playSonar();
-      else if (this.mode === 'act3') this._playSfxBuffer('gong', 0.55, 0.76);
-      else if (this.mode === 'act4') this._playSfxBuffer('gong', 0.68, 1.05);
-      else if (this.mode === 'act1') this._playSfxBuffer('relic', 0.42, 0.92);
-
-      const dur = this.mode === 'cutscene' ? 16 : this.mode === 'dock' ? 16 : 16;
-      // v73：饱满电影级持续配乐（音量充足、层次清晰，与三层自然环境音浑然一体！）
-      this._playStoryCue(this.mode, dur, true, this.mode === 'act4' ? 0.82 : this.mode === 'cutscene' ? 0.58 : 0.68);
+      if (/^act[1-4]$/.test(this.mode)) this._requestCue(this.mode, 9, false, 0.40);
     }
   }
 
@@ -240,19 +221,29 @@ export class DredgeAudio {
     setTimeout(() => {
       try { oldSrc.stop(); } catch (_) {}
       try { oldSrc.disconnect(); } catch (_) {}
+      oldGain.disconnect();
     }, Math.round(fadeSec * 1000) + 80);
     this.currentSource = null;
     this.currentGain = null;
+  }
+
+  _requestCue(cueKey, seconds, loop, volume) {
+    if (!this.ctx || !CUE_URLS[cueKey]) return;
+    const request = ++this.cueRevision;
+    if (this.bgmBuffers.has(cueKey)) {
+      this._playStoryCue(cueKey, seconds, loop, volume);
+      return;
+    }
+    this._loadBuffer(`bgm:${cueKey}`, CUE_URLS[cueKey], this.bgmBuffers, cueKey).then((buffer) => {
+      if (buffer && request === this.cueRevision) this._playStoryCue(cueKey, seconds, loop, volume);
+    });
   }
 
   // 播放一段非死循环的电影级剧情乐句（自然渐入 → 轻柔呼吸 → 自然消融于水声）
   _playStoryCue(cueKey, playSeconds = 9.0, loop = false, vol = 0.68) {
     if (!this.ctx) return;
     const buf = this.bgmBuffers.get(cueKey);
-    if (!buf) {
-      if (CUE_URLS[cueKey]) this._loadBuffer(`bgm:${cueKey}`, CUE_URLS[cueKey], this.bgmBuffers, cueKey);
-      return;
-    }
+    if (!buf) return;
     this._stopCurrentCue(0.75);
 
     const now = this.ctx.currentTime;
@@ -270,6 +261,14 @@ export class DredgeAudio {
 
     this.currentSource = src;
     this.currentGain = g;
+    src.onended = () => {
+      if (this.currentSource !== src) return;
+      clearTimeout(this.fadeOutTimer);
+      src.disconnect();
+      g.disconnect();
+      this.currentSource = null;
+      this.currentGain = null;
+    };
 
     if (!loop) {
       const holdMs = Math.max(2000, Math.round((playSeconds - 2.2) * 1000));
@@ -295,19 +294,14 @@ export class DredgeAudio {
     if (bulletTime && !prevBT) this.playBulletTimeDrop();
     this._updateAmbienceMix();
 
-    // 首次潜入 25m+ 广富林深渊：叠加 1 声空灵古铜钟回响（不打断正在循环的电影级原声！）
-    if (depth >= 0.52 && !this.deepBellPlayed && !boss) {
-      this.deepBellPlayed = true;
-      this._playSfxBuffer('gong', 0.36, 0.72);
-    }
-
-    // Boss 现身：切换战鼓 Boss 原声；Boss 击败或离开：无缝淡回当前水域原声！
+    // 战鼓只在鲈皇交战时持续。战斗结束，回到水声。
     if (boss && !this.bossMusicActive) {
       this.bossMusicActive = true;
-      this._playStoryCue('act4', 30, true, 0.78);
+      this._requestCue('act4', 30, true, 0.60);
     } else if (!boss && this.bossMusicActive) {
       this.bossMusicActive = false;
-      this._playStoryCue(this.mode, 30, true, 0.72);
+      this.cueRevision += 1;
+      this._stopCurrentCue(0.55);
     }
   }
 
@@ -419,10 +413,7 @@ export class DredgeAudio {
       if (VO_URLS[key]) this._loadBuffer(`vo:${key}`, VO_URLS[key], this.voBuffers, key);
       return;
     }
-    if (this.voSource) {
-      try { this.voSource.stop(); } catch (_) {}
-      this.voSource = null;
-    }
+    this.stopVoice();
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const g = this.ctx.createGain();
@@ -434,14 +425,23 @@ export class DredgeAudio {
     src.onended = () => { if (this.voSource === src) this.voSource = null; };
   }
 
-  playBoatSong() {
+  stopVoice() {
+    if (!this.voSource) return;
+    try { this.voSource.stop(); } catch (_) {}
+    this.voSource = null;
+  }
+
+  playBoatSong({ full = false } = {}) {
+    if (this.mode !== 'dock') return;
     this.unlock();
-    this.bossMusicActive = false;
-    this._playStoryCue('boatsong', 28.0, false, 0.82);
-    // 船歌奏响 1.6 秒后轻柔叠入江南女声诗意船歌吟唱！
-    setTimeout(() => {
-      if (this.mode === 'dock' && !this.muted) this.playVoice('chant', 0.56);
-    }, 1600);
+    this.stopVoice();
+    this._requestCue('boatsong', full ? 45 : 28, false, 0.60);
+  }
+
+  stopBoatSong() {
+    if (this.mode !== 'dock') return;
+    this.cueRevision += 1;
+    this._stopCurrentCue(0.4);
   }
 
   toggleMute() {

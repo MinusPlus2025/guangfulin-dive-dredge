@@ -6,7 +6,7 @@
 // - 戴夫式氧气 & 渔篓撤离循环：深水打捞装满渔篓，游回水面乌篷船瞬间倾泻变现 + 补满氧气！
 
 import { WATERS, RELICS, BOATS } from './roguelike.js?v=89';
-import { CASE_CLUES } from './story.js?v=89';
+import { CASE_CLUES } from './story.js?v=105';
 import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97';
 
 export class ActionEngine {
@@ -74,6 +74,7 @@ export class ActionEngine {
     this.hoveredTarget = null;
     this.mouseTrail = [];
     this.boatGuideTimer = 0;
+    this.lastFullBasketHint = -Infinity;
     this.keys = {};
 
     this.hooks = [];
@@ -146,26 +147,13 @@ export class ActionEngine {
     this.bossBannerTimer = 0;
     this.fallingAnchor = null;
 
-    // 每夜随机抽取松江真实天象/潮汛变量（大幅提升重玩度与场景视觉差异！）
-    const isEn = getLang() === 'en';
-    const weathers = [
-      { id: 'moon', name: isEn ? 'Autumn Moon Tide' : '秋汛明月潮', desc: isEn ? 'Clear moonlit waters · Active perch' : '月色清朗 · 四鳃鲈群聚', currentVx: 0, goldMult: 1.0, extraRelics: 0, extraKings: 1 },
-      { id: 'rain', name: isEn ? 'Plum Rain Rapids' : '江南梅雨急流', desc: isEn ? 'Current drift · +2 unearthed relics' : '斜雨暗流推力 · 冲出额外古物 +2', currentVx: (Math.random() > 0.5 ? 1 : -1) * 58, goldMult: 1.1, extraRelics: 2, extraKings: 0 },
-      { id: 'fog',  name: isEn ? 'Midnight Mist' : '子夜烟波大雾', desc: isEn ? 'Dense fog · All loot ×1.25' : '浓雾增险 · 全水域估价 ×1.25', currentVx: 0, goldMult: 1.25, extraRelics: 1, extraKings: 0 },
-      { id: 'frost', name: isEn ? 'Frost Harvest Tide' : '霜降丰渔汛', desc: isEn ? 'Peak Songjiang perch · +3 Golden Kings' : '《松江府志》鲈肥时节 · 黄金鲈王 +3', currentVx: (Math.random() > 0.5 ? 1 : -1) * 28, goldMult: 1.12, extraRelics: 0, extraKings: 3 },
-    ];
-    this.weather = weathers[(this.day - 1 + Math.floor(Math.random() * weathers.length)) % weathers.length];
-    this.eventBanner = {
-      text: isEn ? `🌊 Tonight’s Tide「${this.weather.name}」: ${this.weather.desc}` : `🌊 今夜天象「${this.weather.name}」：${this.weather.desc}`,
-      timer: 4.2,
-    };
+    this.weather = { id: 'moon', currentVx: 0, goldMult: 1, extraRelics: 0, extraKings: 0 };
     // 《对马岛之魂》式入场电影水墨景题卡（3.4 秒优雅淡入淡出）
     this.sceneTitleCard = { title: WATERS[this.waterIdx].name, sub: WATERS[this.waterIdx].subtitle, timer: 3.4, max: 3.4 };
 
     // 戴夫式深渊补给与环境叙事：古泉氧气喷眼 + 沉水松江古石碑 + 动态天象潮汛变量
     this.vents = [];
     this.steles = [];
-    this.weather = { id: 'moon', name: '秋汛明月潮', desc: '视野透彻 · 四鳃鲈活跃', currentVx: 0, goldMult: 1.0, extraRelics: 0, extraKings: 0 };
     this.raindrops = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), len: 10 + Math.random() * 14, spd: 420 + Math.random() * 220 }));
     this.fallingAnchor = null; // 突发意外：顾清远走私船抛下重锚砸向深渊！
 
@@ -334,6 +322,13 @@ export class ActionEngine {
     this.hooks = [];
     this.nets = [];
     this.coins = [];
+    this.particles = [];
+    this.popups = [];
+    this.shockwaves = [];
+    this.hitSparks = [];
+    this.shake = 0;
+    this.hitStop = 0;
+    this.camZoom = 1;
     this.charging = false;
     this.charge = 0;
     this.chargeReadyPlayed = false;
@@ -372,24 +367,26 @@ export class ActionEngine {
       { id: 'fog',  name: isEn ? 'Midnight Mist' : '子夜烟波大雾', desc: isEn ? 'Dense fog · All loot ×1.25' : '浓雾增险 · 全水域估价 ×1.25', currentVx: 0, goldMult: 1.25, extraRelics: 1, extraKings: 0 },
       { id: 'frost', name: isEn ? 'Frost Harvest Tide' : '霜降丰渔汛', desc: isEn ? 'Peak Songjiang perch · +3 Golden Kings' : '《松江府志》鲈肥时节 · 黄金鲈王 +3', currentVx: (Math.random() > 0.5 ? 1 : -1) * 28, goldMult: 1.12, extraRelics: 0, extraKings: 3 },
     ];
-    this.weather = weathers[(this.day - 1 + Math.floor(Math.random() * weathers.length)) % weathers.length];
-    this.eventBanner = {
-      text: isEn ? `🌊 Tonight’s Tide「${this.weather.name}」: ${this.weather.desc}` : `🌊 今夜天象「${this.weather.name}」：${this.weather.desc}`,
-      timer: 4.2,
-    };
+    this.weather = this.day === 1 ? weathers[0] : weathers[(this.day - 1 + Math.floor(Math.random() * weathers.length)) % weathers.length];
+    if (this.day > 1) {
+      this.eventBanner = {
+        text: isEn ? `Tonight’s tide · ${this.weather.name}` : `今夜天象 · ${this.weather.name}`,
+        timer: 4.2,
+      };
+    }
     // 《对马岛之魂》式入场电影水墨景题卡（3.4 秒优雅淡入淡出）
     this.sceneTitleCard = { title: WATERS[this.waterIdx].name, sub: WATERS[this.waterIdx].subtitle, timer: 3.4, max: 3.4 };
 
     // 戴夫式深渊补给与环境叙事：古泉氧气喷眼 + 沉水松江古石碑 + 动态天象潮汛变量
     this.vents = [];
     this.steles = [];
-    this.weather = { id: 'moon', name: '秋汛明月潮', desc: '视野透彻 · 四鳃鲈活跃', currentVx: 0, goldMult: 1.0, extraRelics: 0, extraKings: 0 };
     this.raindrops = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), len: 10 + Math.random() * 14, spd: 420 + Math.random() * 220 }));
     this.fallingAnchor = null; // 突发意外：顾清远走私船抛下重锚砸向深渊！
 
     // 重置主角林川于水面乌篷船下
-    this.boat.x = this.w * 0.5;
-    this.diver.x = this.w * 0.5;
+    const entryX = this.w * (this.day === 2 && this.waterIdx === 1 && this.cluesFound.has('clue_rope') ? 0.24 : 0.5);
+    this.boat.x = entryX;
+    this.diver.x = entryX;
     this.diver.y = this.waterY + 95;
     this.diver.vx = 0;
     this.diver.vy = 0;
@@ -439,8 +436,9 @@ export class ActionEngine {
       this.audio.playSynergy();
       this.shake = 10;
       this.spawnPopup(this.diver.x, this.diver.y - 68, `✦ 悬赏完成！+${this.bounty.reward}两 ✦`, '#ffe078', 24);
+      const completedBounty = this.bounty;
       setTimeout(() => {
-        if (this.running) this._rollBounty();
+        if (this.running && this.bounty === completedBounty) this._rollBounty();
       }, 2400);
     }
   }
@@ -499,9 +497,16 @@ export class ActionEngine {
     const deep = this.worldH - wy;
     const relicScale = 1 + this.build.relicScaleBonus;
     const biome = this._waterBiome();
+    const ridgeApproach = this.day === 2 && this.waterIdx === 1 && this.cluesFound.has('clue_rope');
+    const ridgeVent = ridgeApproach ? { x: W * 0.24, y: wy + deep * 0.36, r: 50, ridge: true } : null;
+    const ropeSpot = this.day === 1 && this.waterIdx === 0 && !this.cluesFound.has('clue_rope')
+      ? { x: W * 0.73, y: wy + deep * 0.19 }
+      : null;
 
     // 防重叠空间布点辅助（手绘关卡级排布：绝不让文物、官匣、石碑、气眼互相叠字！）
     const placed = [];
+    if (ridgeVent) placed.push(ridgeVent);
+    if (ropeSpot) placed.push(ropeSpot);
     const findSpot = (minX, maxX, minY, maxY, minDist = 96) => {
       for (let tries = 0; tries < 28; tries++) {
         const x = minX + Math.random() * Math.max(20, maxX - minX);
@@ -523,6 +528,7 @@ export class ActionEngine {
       { x: v1.x, y: v1.y, r: 46 },
       { x: v2.x, y: v2.y, r: 48 },
     ];
+    if (ridgeVent) this.vents.push(ridgeVent);
 
     // 8 座不重复松江真实史料古碑（随四大水域切换！）
     const STELE_BY_WATER = [
@@ -602,7 +608,7 @@ export class ActionEngine {
     // v89 每片水域必刷 1 件「十二年旧案关键证物」（尚未收集时），推动实机探案剧情！
     const clueDef = CASE_CLUES.find((c) => c.waterIdx === this.waterIdx);
     if (clueDef && !this.cluesFound.has(clueDef.id)) {
-      const cpos = findSpot(120, W - 120, wy + deep * 0.42, wy + deep * 0.82, 96);
+      const cpos = ropeSpot || findSpot(120, W - 120, wy + deep * 0.42, wy + deep * 0.82, 96);
       this.entities.push({
         kind: 'clue',
         clueId: clueDef.id,
@@ -1047,6 +1053,9 @@ export class ActionEngine {
           title = isEn ? (e.isKing ? 'Golden Perch King' : 'Four-Gilled Perch') : e.name;
           sub = isEn ? `${e.value} Ag · Q Cast Net / Harpoon` : `估价 ${e.value}两 · 鱼叉或 Q 撒网`;
         }
+        if (this._isBasketLoot(e) && !this._hasBasketSpace()) {
+          sub = isEn ? 'Basket full · Return to the boat to unload' : '渔篓已满 · 返回船底卸货';
+        }
         return { kind: e.kind, ref: e, x: e.x, y: e.y, r: hitR - 6, title, sub };
       }
     }
@@ -1320,21 +1329,53 @@ export class ActionEngine {
     }
   }
 
-  // 戴夫式：将捕获物装入林川随身渔篓（满载后游回水面乌篷船一次性倾泻变现！）
+  _isBasketLoot(item) {
+    return item.kind === 'fish' || item.kind === 'relic' || item.kind === 'chest' || item.kind === 'turtle' || item.clueId === 'clue_rope';
+  }
+
+  _hasBasketSpace() {
+    return this.diver.carry.length < this.diver.carryMax;
+  }
+
+  _showFullBasketHint() {
+    if (this.time - this.lastFullBasketHint < 1) return;
+    this.lastFullBasketHint = this.time;
+    this.spawnPopup(
+      this.diver.x,
+      this.diver.y - 68,
+      getLang() === 'en' ? '⛵ Basket full! Swim up to the boat to unload.' : '⛵ 渔篓已满！游回船底卸货。',
+      '#ffcf6b',
+      21
+    );
+  }
+
   _collectToBasket(item) {
+    if (this._isBasketLoot(item) && !this._hasBasketSpace()) {
+      this._showFullBasketHint();
+      return false;
+    }
+    item.caught = true;
     if (item.kind === 'jelly') {
       this.timeLeft += 5;
       this.diver.o2 = Math.min(this.diver.maxO2, this.diver.o2 + 38);
       this.audio.playHit(false, this.combo + 1);
       this.spawnPopup(item.x, item.y - 24, getLang() === 'en' ? '🏮 Lotus Lantern! +5s · +38% O₂' : '🏮 荷花河灯！航时 +5秒 · 氧气 +38%', '#ffe294', 20);
-      return;
+      return true;
     }
     if (item.kind === 'orb') {
       this._advanceBounty('orb');
       this._triggerOrbExplosion(item.x, item.y, false);
-      return;
+      return true;
     }
     if (item.kind === 'clue') {
+      if (item.clueId === 'clue_rope') {
+        this.diver.carry.push({ name: item.name, value: item.value, evidence: item });
+        this.audio.playClueDiscovery?.();
+        this.spawnShockwave(this.diver.x, this.diver.y, '#ff8e66', 135);
+        this.spawnPopup(item.x, item.y - 30, getLang() === 'en' ? 'Lifeline bagged · Swim back to Shen' : '断索入篓 · 游回船底交给沈伯', '#ffb47a', 18);
+        this._emitHud();
+        return true;
+      }
       this.cluesFound.add(item.clueId);
       const reward = Math.round(320 * this.build.goldMult);
       this.score += reward;
@@ -1356,7 +1397,7 @@ export class ActionEngine {
       if (this.cb.onClueFound) this.cb.onClueFound(item.clueId);
       this._checkGoal();
       this._emitHud();
-      return;
+      return true;
     }
 
     this.combo += 1;
@@ -1428,73 +1469,92 @@ export class ActionEngine {
       );
     }
 
-    if (item.kind === 'fish') {
-      this._advanceBounty('fish');
-      if (item.isKing) this.nightBag.kingPerch += 1;
-      else this.nightBag.perch += 1;
-    } else if (item.kind === 'relic' && item.relicId) {
+    if (item.kind === 'relic' && item.relicId) {
       this._advanceBounty('relic');
       this.relicsCaughtThisRun += 1;
       this.museum.add(item.relicId);
-      if (this.nightBag[item.relicId] !== undefined) this.nightBag[item.relicId] += 1;
       this.spawnShockwave(this.diver.x, this.diver.y, '#ffe294', 180);
       this.spawnSplash(this.diver.x, this.diver.y, 18, '#ffe294');
       if (this.cb.onRelicFound) this.cb.onRelicFound(item.relicId);
     }
 
-    // 如果渔篓未满，装入渔篓（带回水面乌篷船卸货可获 +20% 满载保鲜奖！）；若已满则直接折现入账
-    if (this.diver.carry.length < this.diver.carryMax) {
-      const isEn = getLang() === 'en';
-      const dispName = isEn ? (RELIC_NAMES_EN[item.relicId] || item.name) : item.name;
-      this.diver.carry.push({ name: dispName, value: val, isRelic: item.kind === 'relic' || item.kind === 'turtle' || item.kind === 'chest' });
-      if (item.kind === 'chest') {
-        this.audio.playChestCrack?.();
-        this.spawnSplash(this.diver.x, this.diver.y, 24, '#ffd966');
-      } else {
-        this.audio.playHit(item.kind === 'relic' || item.kind === 'turtle', this.combo);
-      }
-      this.spawnPopup(
-        this.diver.x,
-        this.diver.y - 36,
-        isEn ? `+Bagged ${dispName} (~${val} Ag · ${this.diver.carry.length}/${this.diver.carryMax})` : `+入篓 ${item.name}（估价 ${val}两 · ${this.diver.carry.length}/${this.diver.carryMax}）`,
-        item.kind === 'relic' ? '#75ffea' : '#ffe594',
-        17
-      );
-      if (this.diver.carry.length >= this.diver.carryMax) {
-        this.spawnPopup(this.diver.x, this.diver.y - 68, isEn ? '⛵ Basket Full! Swim up to the Boat to bank loot!' : '⛵ 渔篓已满！速游回水面乌篷船卸货变现！', '#ffcf6b', 21);
-      }
+    const isEn = getLang() === 'en';
+    const dispName = isEn ? (RELIC_NAMES_EN[item.relicId] || item.name) : item.name;
+    const haulKey = item.kind === 'fish' ? (item.isKing ? 'kingPerch' : 'perch') : item.relicId;
+    this.diver.carry.push({ name: dispName, value: val, haulKey });
+    if (item.kind === 'chest') {
+      this.audio.playChestCrack?.();
+      this.spawnSplash(this.diver.x, this.diver.y, 24, '#ffd966');
     } else {
-      // 渔篓已满时自动先结算该件基础银两
-      this.score += val;
-      this.nightScore += val;
-      this._spawnCoins(this.diver.x, this.diver.y, 6);
-      this.audio.playCoin();
-      this.spawnPopup(this.diver.x, this.diver.y - 38, `+${val}两 ${item.name}`, '#ffe594', 18);
+      this.audio.playHit(item.kind === 'relic' || item.kind === 'turtle', this.combo);
     }
+    this.spawnPopup(
+      this.diver.x,
+      this.diver.y - 36,
+      isEn ? `+Bagged ${dispName} (~${val} Ag · ${this.diver.carry.length}/${this.diver.carryMax})` : `+入篓 ${item.name}（估价 ${val}两 · ${this.diver.carry.length}/${this.diver.carryMax}）`,
+      item.kind === 'relic' ? '#75ffea' : '#ffe594',
+      17
+    );
+    if (!this._hasBasketSpace()) this._showFullBasketHint();
     this._checkGoal();
     this._emitHud();
+    return true;
   }
 
-  // 游回水面乌篷船：一次性倾泻渔篓变现 + 满载加成 + 补满 100% 氧气！
-  _bankLootAtBoat(emergency = false) {
-    this.diver.o2 = this.diver.maxO2;
-    if (this.diver.carry.length === 0) return;
+  _isAtBoat() {
+    return this.diver.y <= this.waterY + 62 && Math.abs(this.diver.x - this.boat.x) < 110;
+  }
 
-    const count = this.diver.carry.length;
-    const rawSum = this.diver.carry.reduce((acc, it) => acc + it.value, 0);
-    const fullBonus = !emergency && count >= 3 ? 1.2 : emergency ? 0.55 : 1.0;
-    const gained = Math.round(rawSum * fullBonus);
+  getReturnPreview() {
+    const atBoat = this._isAtBoat();
+    const cargoCount = this.diver.carry.length;
+    const cargoValue = this.diver.carry.reduce((total, item) => total + item.value, 0);
+    const evidenceValue = this.diver.carry.reduce((total, item) => total + (item.evidence ? item.value : 0), 0);
+    const multiplier = atBoat ? (cargoCount >= 3 ? 1.2 : 1) : 0.55;
+    const payout = Math.round((atBoat ? cargoValue : cargoValue - evidenceValue) * multiplier);
+    return { atBoat, cargoCount, cargoValue, payout, lost: Math.max(0, cargoValue - payout), evidenceLost: !atBoat && evidenceValue > 0 };
+  }
+
+  endNight() {
+    if (!this.running) return false;
+    const settlement = this.getReturnPreview();
+    this.timeLeft = 0;
+    this.running = false;
+    this._settleCargo(settlement);
+    this._emitHud();
+    this.cb.onNightEnd?.(settlement);
+    return true;
+  }
+
+  _settleCargo({ atBoat, cargoCount, payout, lost, evidenceLost }) {
+    this.diver.o2 = this.diver.maxO2;
+    if (cargoCount === 0) return;
+
+    const cargo = this.diver.carry;
     this.diver.carry = [];
+    for (const { evidence, haulKey } of cargo) {
+      if (atBoat) {
+        if (this.nightBag[haulKey] !== undefined) this.nightBag[haulKey] += 1;
+        if (haulKey === 'kingPerch' || haulKey === 'perch') this._advanceBounty('fish');
+        if (evidence) {
+          this.cluesFound.add(evidence.clueId);
+          this.cb.onClueFound?.(evidence.clueId);
+        }
+      } else if (evidence && this.running) {
+        this._releaseHookLoot(evidence);
+      }
+    }
     this.diver.bankFlash = 1.0;
     this.boat.rock = 0.16; // 满载卸货时乌篷船真实摇晃 + 水面跃起水花！
     this.spawnSplash(this.boat.x, this.waterY - 4, 24, '#ffe594');
-    this.score += gained;
-    this.nightScore += gained;
-    this._spawnCoins(this.boat.x, this.waterY - 12, Math.min(18, 6 + count * 2));
+    this.score += payout;
+    this.nightScore += payout;
+    this._spawnCoins(this.boat.x, this.waterY - 12, Math.min(18, 6 + cargoCount * 2));
     this.audio.playCoin();
-    if (!emergency) {
+    const isEn = getLang() === 'en';
+    if (atBoat) {
       this.audio.playSynergy();
-      if (count >= 3) {
+      if (cargoCount >= 3) {
         // v94 满载归舱金雨狂欢：追加镜头脉冲、双环鎏金震波与五声凯旋尾音！
         this.camZoom = Math.max(this.camZoom, 1.045);
         this.spawnShockwave(this.boat.x, this.waterY - 6, '#ffe078', 240);
@@ -1503,13 +1563,12 @@ export class ActionEngine {
         setTimeout(() => this.audio.playComboChime?.(8), 230);
       }
       if (this.tutStep === 2) this.tutStep = 3;
-      const isEn = getLang() === 'en';
       this.spawnPopup(
         this.boat.x,
         this.waterY - 46,
         isEn
-          ? (count >= 3 ? `⛵ Full Haul ×1.2 Bonus → +${gained} Ag!` : `⛵ Banked +${gained} Ag · O₂ Refilled!`)
-          : (count >= 3 ? `⛵ 满载入舱！${count}件渔获保鲜 ×1.2 → +${gained}两！` : `⛵ 卸货入舱 +${gained}两 · 氧气补满！`),
+          ? (cargoCount >= 3 ? `⛵ Full Haul ×1.2 Bonus → +${payout} Ag!` : `⛵ Banked +${payout} Ag · O₂ Refilled!`)
+          : (cargoCount >= 3 ? `⛵ 满载入舱！${cargoCount}件渔获保鲜 ×1.2 → +${payout}两！` : `⛵ 卸货入舱 +${payout}两 · 氧气补满！`),
         '#ffe078',
         24
       );
@@ -1518,13 +1577,18 @@ export class ActionEngine {
       this.spawnPopup(
         this.boat.x,
         this.waterY - 46,
-        getLang() === 'en' ? `⚠ Out of O₂! Old Shen hauled you up (+${gained} Ag saved)` : `⚠ 氧气耗尽！沈伯急拉绞盘救回（保住 +${gained}两）`,
+        isEn ? `⚠ Rescue: ${payout} Ag saved · ${lost} lost${evidenceLost ? ' · Lifeline dropped' : ''}`
+          : `⚠ 沈伯接应：保住 ${payout} 两 · 损失 ${lost} 两${evidenceLost ? ' · 断索落水' : ''}`,
         '#ff8a6b',
         21
       );
     }
     this._checkGoal();
-    this._emitHud();
+  }
+
+  _releaseHookLoot(item) {
+    item.caught = false;
+    if (!this.entities.includes(item)) this.entities.push(item);
   }
 
   _checkGoal() {
@@ -1762,17 +1826,12 @@ export class ActionEngine {
 
     // 倒计时与定时事件
     this.timeLeft -= rawDt;
-    if (!this.eventTriggered && this.timeLeft <= 44) this._triggerRandomEvent();
-    if (!this.bossSpawned && this.timeLeft <= 28) this._spawnBoss();
     if (this.timeLeft <= 0) {
-      this.timeLeft = 0;
-      // 终局自动帮玩家结清渔篓内未卸货物品
-      if (this.diver.carry.length > 0) this._bankLootAtBoat(false);
-      this.running = false;
-      this._emitHud();
-      if (this.cb.onNightEnd) this.cb.onNightEnd();
+      this.endNight();
       return;
     }
+    if (!this.eventTriggered && this.timeLeft <= 44) this._triggerRandomEvent();
+    if (!this.bossSpawned && this.timeLeft <= 28) this._spawnBoss();
 
     // 1. 主角林川自由潜游物理（WASD / 方向键 + 冲刺残影）
     const d = this.diver;
@@ -1869,7 +1928,8 @@ export class ActionEngine {
     if (this.waterIdx === 1 && this.running && d.dashTimer <= 0) {
       const curTop = this.waterY + (this.worldH - this.waterY) * 0.28;
       const curBot = this.waterY + (this.worldH - this.waterY) * 0.48;
-      if (d.y >= curTop && d.y <= curBot) {
+      const sheltered = this.vents.some((v) => v.ridge && Math.abs(d.x - v.x) < v.r + 20);
+      if (!sheltered && d.y >= curTop && d.y <= curBot) {
         const flowDir = Math.sin(this.time * 0.22) >= 0 ? 1 : -1;
         d.x = Math.max(36, Math.min(this.w - 36, d.x + flowDir * 72 * rawDt));
       }
@@ -2007,7 +2067,7 @@ export class ActionEngine {
     this.parallaxX += (normX * 42 - this.parallaxX) * Math.min(1, rawDt * 4.2);
 
     // 氧气消耗（越深消耗越快）、古泉气眼深渊补氧、水面乌篷船自动回氧卸货！
-    const atBoat = d.y <= this.waterY + 62 && Math.abs(d.x - this.boat.x) < 110;
+    const atBoat = this._isAtBoat();
     let inVent = false;
     for (const v of this.vents) {
       if (Math.abs(d.x - v.x) < v.r && d.y <= v.y + 18 && d.y >= v.y - 170) {
@@ -2017,7 +2077,7 @@ export class ActionEngine {
     }
     if (atBoat) {
       d.o2 = Math.min(d.maxO2, d.o2 + rawDt * 68);
-      if (d.carry.length > 0) this._bankLootAtBoat(false);
+      if (d.carry.length > 0) this._settleCargo(this.getReturnPreview());
     } else if (inVent) {
       d.o2 = Math.min(d.maxO2, d.o2 + rawDt * 34);
     } else {
@@ -2029,11 +2089,20 @@ export class ActionEngine {
         d.o2 -= drainRate * rawDt;
       }
       if (d.o2 <= 0) {
+        const settlement = this.getReturnPreview();
+        for (const hook of this.hooks) {
+          if (hook.caught) this._releaseHookLoot(hook.caught);
+          for (const item of hook.pierced) this._releaseHookLoot(item);
+        }
+        this.hooks = [];
+        this.nets = [];
+        this.charging = false;
+        this.charge = 0;
         d.x = this.boat.x;
         d.y = this.waterY + 46;
         d.vx = 0;
         d.vy = 0;
-        this._bankLootAtBoat(true);
+        this._settleCargo(settlement);
       }
     }
 
@@ -2181,6 +2250,10 @@ export class ActionEngine {
               }
               break;
             }
+            if (this._isBasketLoot(e) && !this._hasBasketSpace()) {
+              this._showFullBasketHint();
+              continue;
+            }
             if (e.kind === 'turtle' && !h.charged) {
               this.audio.playMiss();
               this.shake = 6;
@@ -2225,8 +2298,10 @@ export class ActionEngine {
         if (h.caught) { h.caught.x = h.x; h.caught.y = h.y; }
         for (const pe of h.pierced) { pe.x = h.x; pe.y = h.y; }
         if (dist < 28) {
-          if (h.caught) this._collectToBasket(h.caught);
-          for (const pe of h.pierced) this._collectToBasket(pe);
+          if (h.caught && !this._collectToBasket(h.caught)) this._releaseHookLoot(h.caught);
+          for (const item of h.pierced) {
+            if (!this._collectToBasket(item)) this._releaseHookLoot(item);
+          }
           this.hooks.splice(i, 1);
         }
       }
@@ -2246,11 +2321,9 @@ export class ActionEngine {
           this.spawnSplash(n.x, n.y, 22, '#72fff0');
           let caughtAny = 0;
           for (const e of this.entities) {
-            if (e.caught || e.kind === 'timber' || e.kind === 'turtle') continue;
+            if (e.caught || e.kind === 'timber' || e.kind === 'turtle' || e.kind === 'mine' || e.kind === 'bell') continue;
             if (Math.hypot(e.x - n.x, e.y - n.y) <= n.radius) {
-              e.caught = true;
-              caughtAny += 1;
-              this._collectToBasket(e);
+              if (this._collectToBasket(e)) caughtAny += 1;
             }
           }
           if (caughtAny >= 2) this.spawnPopup(n.x, n.y - 26, `🕸 一网丰收 ×${caughtAny}！`, '#75ffea', 22);
@@ -3225,8 +3298,8 @@ export class ActionEngine {
     ctx.restore();
 
     // v80 深度地标电影级鎏金浮现条（严格避让开场夜幕标题，永不重叠！）
-    const titleBusy = this.sceneTitleCard && this.sceneTitleCard.timer > 0.25;
-    if (this.depthBanner && this.depthBanner.timer > 0 && !titleBusy) {
+    const titleBusy = !this.compactHud && this.sceneTitleCard && this.sceneTitleCard.timer > 0.25;
+    if (this.depthBanner && this.depthBanner.timer > 0 && !titleBusy && !this.compactHud) {
       const a = Math.min(1, this.depthBanner.timer * 1.4, (2.7 - this.depthBanner.timer + 0.35) * 2.2);
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, a));
@@ -3300,7 +3373,7 @@ export class ActionEngine {
     }
 
     // 《对马岛之魂 / 黑神话》式电影场景题卡（仅在实机潜游中显示，不干扰开场标题！）
-    if (this.running && this.sceneTitleCard && this.sceneTitleCard.timer > 0) {
+    if (this.running && titleBusy) {
       const sc = this.sceneTitleCard;
       const p = sc.timer / sc.max;
       const alpha = p > 0.8 ? (1 - p) / 0.2 : p < 0.28 ? p / 0.28 : 1;
@@ -3323,13 +3396,13 @@ export class ActionEngine {
     // 突发事件 / Boss 横幅（仅在实机潜游中显示！）
     const isEnHud = getLang() === 'en';
     const bannerText = !this.running ? '' : this.bossBannerTimer > 0
-      ? (isEnHud ? '⚠ BOSS: Giant Four-Gilled Perch King! Space-Dash red lunge, strike its weak point!' : '⚠ 冬汛巨物现身：秀野巨型四鳃鲈皇！看准红线按空格冲刺躲避，绕后反击！')
-      : this.eventBanner.timer > 0 ? this.eventBanner.text : '';
+      ? (isEnHud ? 'Perch King · Dash through the charge, strike after' : '四鳃鲈皇现身 · 躲开扑杀，再打破绽')
+      : this.eventBanner.timer > 0 && (!this.compactHud || this.eventTriggered) ? this.eventBanner.text : '';
     if (bannerText) {
       ctx.save();
       const bw = Math.min(680, W - 40);
       const bx = (W - bw) * 0.5;
-      const by = 82;
+      const by = this.compactHud ? (this.hudInset || 88) + 8 : 82;
       ctx.fillStyle = 'rgba(18, 12, 8, 0.9)';
       ctx.strokeStyle = '#ffcf6b';
       ctx.lineWidth = 2;
@@ -3340,7 +3413,7 @@ export class ActionEngine {
       ctx.fillStyle = '#ffebc2';
       ctx.font = '800 15px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(bannerText, W * 0.5, by + 26);
+      ctx.fillText(bannerText, W * 0.5, by + 26, bw - 22);
       ctx.restore();
     }
     // v99 广富林千年古钟「文脉护体（10s 无限氧气）」顶部流金倒计时徽章
@@ -3355,12 +3428,13 @@ export class ActionEngine {
       ctx.strokeStyle = '#ffe078';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect((W - tw) * 0.5, 102, tw, 30, 999);
+      const by = this.compactHud ? (this.hudInset || 88) + (bannerText ? 58 : 8) : 102;
+      ctx.roundRect((W - tw) * 0.5, by, tw, 30, 999);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fff0b2';
       ctx.textAlign = 'center';
-      ctx.fillText(txt, W * 0.5, 122);
+      ctx.fillText(txt, W * 0.5, by + 20);
       ctx.restore();
     }
 
@@ -3441,7 +3515,8 @@ export class ActionEngine {
       ctx.fillStyle = '#8ef7ee';
       ctx.font = 'bold 10px "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(getLang() === 'en' ? 'O₂ Bubble Vent' : '古泉气眼 · 补氧', v.x, v.y + 20);
+      const label = getLang() === 'en' ? (v.ridge ? 'Ridge vent · O₂' : 'O₂ Bubble Vent') : (v.ridge ? '石脊气眼 · 补氧' : '古泉气眼 · 补氧');
+      ctx.fillText(label, v.x, v.y + 20);
       ctx.restore();
     }
 
@@ -3829,11 +3904,10 @@ export class ActionEngine {
     // v88 首夜前 14 秒零门槛幽灵按键引导（做出对应操作自动推进消散）
     if (this.day === 1 && this.ghostHint && this.ghostHint.timer > 0 && !(this.ghostHint.moved && this.ghostHint.fired && this.ghostHint.sonared)) {
       const isEn = getLang() === 'en';
-      const hintTxt = !this.ghostHint.moved
-        ? (isEn ? 'WASD Swim Deeper' : 'WASD 潜入水下')
-        : !this.ghostHint.fired
-          ? (isEn ? 'Hold Left-Click Harpoon' : '长按左键 · 蓄力鱼叉')
-          : (isEn ? 'Press F · Jade Sonar' : '按 F · 青玉声呐探宝');
+      const hints = this.touchUi
+        ? (isEn ? ['Drag to swim', 'Tap a target · hold to charge', 'Tap Sonar to find clues'] : ['拖动水面下方潜游', '轻点目标，长按可蓄力', '点声呐找线索'])
+        : (isEn ? ['WASD · Swim', 'Click to catch · hold to charge', 'F · Jade Sonar'] : ['WASD 潜游', '点击捕捞，长按可蓄力', 'F · 青玉声呐']);
+      const hintTxt = !this.ghostHint.moved ? hints[0] : !this.ghostHint.fired ? hints[1] : hints[2];
       const ha = Math.min(0.88, this.ghostHint.timer * 0.45);
       ctx.save();
       ctx.globalAlpha = ha;
@@ -4372,10 +4446,27 @@ export class ActionEngine {
     ctx.arc(0, 0, 38, 0, Math.PI * 2);
     ctx.fill();
 
-    // v104 高精度蜡封青铜证物密筒精灵
     ctx.rotate(Math.sin(this.time * 1.8 + e.phase) * 0.14);
     const cImg = this.images.get('assets/sprites/sprite_clue.png');
-    if (cImg && cImg.complete && cImg.naturalWidth > 0) {
+    const lifeline = e.clueId === 'clue_rope';
+    if (lifeline) {
+      const links = [[-21, 3, -0.6], [-13, -3, -0.46], [-4, -5, 0.02], [5, -3, 0.45], [13, 2, 0.74], [24, 9, 0.45]];
+      for (const [x, y, angle] of links) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, 7.6, 4.3, angle, 0, Math.PI * 2);
+        ctx.strokeStyle = '#302520';
+        ctx.lineWidth = 5.2;
+        ctx.stroke();
+        ctx.strokeStyle = '#ac8b62';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x, y, 7.2, 4.3, angle, Math.PI, 1.8 * Math.PI);
+        ctx.strokeStyle = '#d8c290';
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+      }
+    } else if (cImg && cImg.complete && cImg.naturalWidth > 0) {
       ctx.drawImage(cImg, -34, -34, 68, 68);
     } else {
       ctx.fillStyle = '#3d2b1f';
@@ -4389,7 +4480,7 @@ export class ActionEngine {
     ctx.fillStyle = '#ffe594';
     ctx.font = 'bold 10.5px "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(getLang() === 'en' ? '🔍 Clue' : `🔍 ${e.name}`, 0, -24);
+    ctx.fillText(getLang() === 'en' ? (lifeline ? 'Severed lifeline' : 'Clue') : e.name, 0, -24);
     ctx.restore();
   }
 

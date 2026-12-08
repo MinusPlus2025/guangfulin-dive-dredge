@@ -31,11 +31,17 @@ export const SCENE_HISTORY = {
   },
 };
 
+export const MIRROR_CLUE_CALLOUT = {
+  speaker: 'linchuan',
+  zh: '是祖父的刻痕：大仓桥墩旁的浅水里，有一截旧救生索。',
+  en: 'Grandfather scratched a note here. Part of an old lifeline lies in the shallows by a Dacang Bridge pier.',
+};
+
 export const RELIC_HISTORY_CALLOUTS = {
   yucong: { speaker: 'guqingyuan', line: '良渚神徽玉琮！内圆外方、距今四千余年——海外藏家愿出十倍重金，交给我吧！' },
   pottery: { speaker: 'shenbo', line: '广富林黑陶鼎，黑如漆、薄如纸，是四千年前松江先民的真实遗存！' },
   scroll: { speaker: 'suwanqing', line: '明代松江画派宗师董其昌真迹！画中正是云间九峰山水，切莫流落外邦！' },
-  mirror: { speaker: 'linchuan', line: '唐代华亭县云间铜镜……镜背竟刻着祖父当年记录广富林沉船位置的暗记！' },
+  mirror: { speaker: 'linchuan', line: '这面唐镜的背面刻着几道细痕，像是祖父留下的记号。' },
   perch: { speaker: 'suwanqing', line: '乾隆南巡亲赞的松江四鳃鲈！肉质如玉、四鳃赤红，今晚仓城酒楼贵客必抢！' },
   wine: { speaker: 'shenbo', line: '仓城老街封存的陈酿花雕米酒，配清蒸四鳃鲈正是松江水乡头牌绝味！' },
 };
@@ -85,41 +91,49 @@ export const CHARACTERS = {
   },
 };
 
+const ACT_1_OPENING = {
+  speaker: 'shenbo',
+  text: '十二年前，你祖父提着这盏灯下水，就没回来。退潮了，林川，先照照大仓桥下。',
+  textEn: 'Lin Chuan, your grandfather carried this lantern on the night he vanished twelve years ago. The tide is out. Start beneath Dacang Bridge.',
+};
+
+export function getAct1OpeningLine(isEn = false) {
+  return { speaker: ACT_1_OPENING.speaker, text: isEn ? ACT_1_OPENING.textEn : ACT_1_OPENING.text };
+}
+
+export function getAct2OpeningLine(lifelineDelivered, isEn = false) {
+  if (lifelineDelivered) {
+    return {
+      speaker: 'shenbo',
+      text: isEn
+        ? 'I recognize the knot on the lifeline you brought back. Your grandfather used to dive by the stone ridge at Xiuye. Follow its sheltered side into the deep pool.'
+        : '你带回的救生索上有你祖父打的结。他从前沿秀野的石脊下潜。今夜贴着背流的一侧走，就能进深潭。',
+    };
+  }
+  return {
+    speaker: 'shenbo',
+    text: isEn
+      ? 'We’re still missing the old lifeline. I can’t place your grandfather’s route, so we’ll enter Xiuye from midstream. Watch the current.'
+      : '救生索还没带回，认不出你祖父走的是哪一道水路。今夜先从秀野桥当中下水，留心急流。',
+  };
+}
+
 // 四幕跌宕反转史料护宝剧情（起 -> 承 -> 转[学者反目] -> 合[佘山拦截]）
 export const ACTS = {
   1: {
     actTitle: '第一幕 · 仓城旧信（起）',
     location: '明嘉靖大仓桥 · 水次西仓古渡',
-    lines: [
-      {
-        speaker: 'shenbo',
-        text: '林川，今夜秋汛退潮，大仓桥底的明代漕运古河床露出来了。这是你祖父当年留下的青铜捞钩——十二年前他在广富林勘查古玉后失踪，线索或许就在这些沉水旧物里。',
-      },
-      {
-        speaker: 'axiupo',
-        text: '（提着竹篮缓步走下石阶）川伢子，十二年前那个暴雨夜，你爷爷下水前曾把一块包着防水油纸的蓝印花布托给我——他说若他回不来，就等你长大认得大仓桥底的古碑时再交给你。',
-      },
-      {
-        speaker: 'suwanqing',
-        text: '阿绣婆记性最好！林小哥，仓城行市最近来了批高价收广富林黑陶与良渚玉琮的神秘买主。今晚先攒够纹银换条快船，水下暗流多，岸上人心更险。',
-      },
-      {
-        speaker: 'linchuan',
-        text: '谢谢阿绣婆、沈伯、晚晴姐……祖父一生守护松江文物，绝不会私卖国宝。今夜我提灯入水，一步步把当年的真相捞出水面！',
-      },
-    ],
+    lines: [ACT_1_OPENING],
   },
   2: {
     actTitle: '第二幕 · 秀野断缆（承）',
     location: '秀野桥急流 · 松江四鳃鲈原产地',
     lines: [
-      {
-        speaker: 'linchuan',
-        text: '刚才在大仓桥捞起的唐代铜镜背面，竟刻着祖父的绝笔小字——「秀野急流，救生缆非暗礁磨断，乃利刃所割」！十二年前根本不是失足落水！',
-      },
+      getAct2OpeningLine(false),
       {
         speaker: 'shenbo',
-        text: '（眼眶发红）……是我没用。当夜暴雨倾盆，黑暗里有人割断了林兄的救生铁索，抢走了他刚出水的广富林玉琮拓本！我拼死才把年幼的你带回仓城……',
+        text: '那夜雨大，我只听见缆一下松了。他带下水的玉琮拓本也没了影。我只来得及把你带回仓城。',
+        textEn: 'Rain was coming down hard. I heard the lifeline go slack, and the jade rubbing he took down vanished too. All I could do was get you back to Cangcheng.',
       },
       {
         speaker: 'suwanqing',
@@ -145,11 +159,13 @@ export const ACTS = {
     lines: [
       {
         speaker: 'guqingyuan',
-        text: '林川小友，多谢你替我把大仓桥与秀野桥的几处沉船定位都摸清了。你祖父当年宁死不肯交出广富林玉琮的水下坐标，如今倒让你替我找全了。',
+        text: '你祖父当年不肯说出那件玉琮的下落。我找了十二年，终于摸清了进广富林的水道。',
+        textEn: 'Your grandfather wouldn’t tell me where the jade cong lay. It took me twelve years to find the channel into Guangfulin.',
       },
       {
         speaker: 'linchuan',
-        text: '顾先生？！……十二年前割断祖父缆绳、勾结外商倒卖松江文物的黑手，竟然是你这个满口礼义的考据学者！',
+        text: '顾先生，那晚你也在？我祖父失踪的事，你究竟知道多少？',
+        textEn: 'Professor Gu, were you there that night? What do you know about my grandfather’s disappearance?',
       },
       {
         speaker: 'guqingyuan',
@@ -157,7 +173,8 @@ export const ACTS = {
       },
       {
         speaker: 'chenlao',
-        text: '（拄杖疾步赶来，怒目直指）顾清远！你伪造的海外文博借展批文早已被我查穿！1958 年我们在广富林一铲一铲挖出来的上海之根，岂容你这斯文败类盗卖外邦！',
+        text: '（拄杖赶来）馆里从没签过你声称的海外借展。林川，先看沉城里还留着什么，把查得到的证据带回来。',
+        textEn: '(Hurrying over with his cane) The museum never signed off on that overseas loan. Lin Chuan, see what’s left in the ruins and bring back whatever evidence you can.',
       },
       {
         speaker: 'shenbo',
@@ -212,13 +229,13 @@ export function resolveTrueEnding({ score, museumCount, bossKills, boatId, story
           code: 'SECRET TRUE ENDING S · CASE SOLVED',
           title: 'Guardian of Songjiang’s Root',
           poem: `“${boatName}” cleared grandfather’s name—4,000 years of Guangfulin shine on!`,
-          epilogue: `With ${cluesCount}/4 ironclad underwater clues recovered—from the severed lifeline to Gu Qingyuan’s smuggling ledger—you exposed the conspiracy in full. Curator Chen welcomed every treasure home to Guangfulin Underwater Museum as a hundred lotus lanterns lit Dacang Bridge.`,
+          epilogue: `You recovered ${cluesCount}/4 pieces of evidence and gave Curator Chen enough to expose Gu Qingyuan’s scheme and clear your grandfather’s name. At Dacang Bridge, Old Shen and A-Xiu Po set lanterns afloat for him.`,
         }
       : {
           code: 'SECRET TRUE ENDING S · 隐藏真结局',
           title: '云间昭雪 · 松江守脉人',
           poem: `「${boatName}」铁证如山洗沉冤，四千年广富林长明人间！`,
-          epilogue: `你集齐了 ${cluesCount}/4 件十二年旧案水下铁证——从断刃救生铁索到顾清远走私账册，当众戳穿其勾结外商、害死祖父的惊天罪行！陈老馆长将全部国宝迎回广富林水下博物馆，沈伯与阿绣婆在大仓桥畔燃起百盏河灯，为祖父林远舟彻底昭雪！`,
+          epilogue: `你带回了 ${cluesCount}/4 件旧案证物。陈老馆长凭这些证据揭开顾清远的阴谋，为林远舟洗清冤屈。那天夜里，沈伯与阿绣婆在大仓桥下为他放了河灯。`,
         };
   }
   if (storyPath === 'guardian' && (museumCount >= 3 || bossKills >= 1 || score >= 4200)) {
@@ -339,9 +356,9 @@ export const CASE_CLUES = [
     nameEn: 'Severed Lifeline Cable',
     tag: '证物 ① · 大仓桥底',
     speaker: 'linchuan',
-    callout: '这截青铜救生铁索断口齐整如刀削！绝不是暗礁磨断——十二年前，真有人在暴雨夜对祖父下了黑手！',
-    calloutEn: 'Clean blade cut on this bronze lifeline—not reef wear! Someone severed grandfather’s rope 12 years ago!',
-    dossier: '在大仓桥五孔石拱底淤泥中打捞出半截青铜救生索，金属断口呈斜向利刃切痕，彻底推翻“失足落水”旧说。',
+    callout: '断口太齐了。得带回船上，让沈伯认认这个结。',
+    calloutEn: 'That cut is too clean. I should get this back to the boat and show Old Shen the knot.',
+    dossier: '从大仓桥墩旁打捞的半截救生索。沈伯认出了林远舟打的结，断口留着利刃的切痕。',
   },
   {
     id: 'clue_rubbing',
