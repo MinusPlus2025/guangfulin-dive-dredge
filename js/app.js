@@ -1345,6 +1345,15 @@ function exportPoster() {
 }
 
 function startGame() {
+  // Keep pending portraits alive when the player advances faster than the network.
+  // Only fetch this cast once the four-night story is selected.
+  for (const { avatar } of Object.values(CHARACTERS)) {
+    if (engine.images.has(avatar)) continue;
+    const portrait = new Image();
+    portrait.onerror = () => engine.images.delete(avatar);
+    engine.images.set(avatar, portrait);
+    portrait.src = avatar;
+  }
   stopBoatSongTimers();
   audio.unlock();
   audio.startSoundscape();
