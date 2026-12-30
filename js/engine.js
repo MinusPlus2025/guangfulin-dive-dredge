@@ -7,7 +7,7 @@
 
 import { WATERS, RELICS, BOATS } from './roguelike.js?v=89&rev=046000b1ee';
 import { CASE_CLUES } from './story.js?v=105&rev=a475d7462d';
-import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97&rev=dfee82633d';
+import { getLang, RELIC_NAMES_EN } from './i18n.js?v=97&rev=7e89326e56';
 
 const NIGHT_LOCATIONS_EN = ['Dacang Bridge', 'Xiuye Rapids', 'Guangfulin Ruins', 'Sheshan Star Abyss'];
 const HARPOON_RANGE = 340;

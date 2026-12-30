@@ -1,0 +1,186 @@
+/* 沉光捕捞 · 借灯夜潜 */
+#titleOverlay {
+  --gilt: #f2d8a6;
+  --edge: clamp(18px, 3.2vw, 60px);
+  --top: max(env(safe-area-inset-top), clamp(13px, 3vh, 32px));
+  --bottom: max(env(safe-area-inset-bottom), clamp(16px, 4vh, 46px));
+  isolation: isolate;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #03191d;
+  color: #f7f0dc;
+  line-break: strict;
+  text-wrap: pretty;
+  font-weight: 400;
+}
+#titleOverlay [hidden] { display: none !important; }
+#tideSea, #gloaming, #tideHud { position: absolute; inset: 0; width: 100%; height: 100%; }
+#tideSea { touch-action: none; outline: none; display: block; }
+#gloaming {
+  pointer-events: none;
+  background: linear-gradient(90deg,#020f17ee,#03162193 30%,transparent 62%),
+    linear-gradient(0deg,#021019d9,transparent 27%,transparent 80%,#0616205c);
+}
+#titleOverlay button {
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  font: 600 16px/1.45 var(--body-font);
+  min-height: 46px;
+  min-width: 46px;
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#titleOverlay button:disabled { opacity: .55; cursor: wait; }
+#titleOverlay button:focus-visible { outline: 2px solid #f9d19a; outline-offset: 3px; }
+#titleOverlay button:hover { color: #ffdf9a; }
+#titleOverlay button:active { transform: translateY(1px); }
+#tideTools {
+  position: absolute; top: var(--top); right: max(var(--edge),env(safe-area-inset-right));
+  display: flex; gap: 9px; align-items: center; z-index: 4;
+}
+#tideTools button {
+  display: grid; place-items: center; border-radius: 50%; background: #05202bad;
+  box-shadow: 0 0 0 1px #e8d3ad54 inset, inset 1px 2px 6px #61959b20;
+  font-size: 14px; font-weight: 500;
+}
+#tideTools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+#tideTools .bars { stroke-width: 3; }
+#tideMute[aria-pressed=true] .mute, #tideMute[aria-pressed=false] .waves,
+#titleOverlay:not(.submerged) .bars, #titleOverlay.submerged .tune { display: none; }
+
+#tidalMenu, #tideReport {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  padding: 7vh max(7.7vw, env(safe-area-inset-left)) 10vh;
+  overflow-y: auto; pointer-events: none;
+}
+#tidalMenu > *, #tideReport > * { flex: none; pointer-events: auto; }
+.tide-brand { display: flex; gap: 19px; align-items: center; color: var(--gilt); }
+.tide-brand img { width: clamp(56px,9.2vh,94px); height: auto; filter: drop-shadow(0 3px 9px #0106058c); }
+#district { font: 600 clamp(20px,2vw,32px)/1.5 var(--song-font); letter-spacing: .47em; text-shadow: 0 2px 12px #000; }
+#tideHeading, #tideEnding {
+  font-family: var(--song-font);
+  font-weight: 800;
+  font-size: min(8.2vw,14.2vh,142px);
+  letter-spacing: .075em;
+  line-height: 1.26;
+  margin: .17em 0 .13em -.036em;
+  background: linear-gradient(175deg,#fff8e4 13%,#f7e2b9 50%,#d3a962 88%);
+  color: var(--gilt);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 9px #01131d94);
+}
+#tideEnding { font-size: clamp(34px,4.5vw,78px); max-width: 12em; text-wrap: balance; }
+#tideSeal, #tideReceipt { color: var(--gilt); letter-spacing: .15em; font-size: 14px; line-height: 1.75; }
+#tideReceipt { letter-spacing: .05em; margin-top: 14px; }
+#tidePrologue, #tideStory {
+  font: 500 clamp(16px,1.42vw,22px)/1.9 var(--song-font);
+  white-space: pre-line; letter-spacing: .075em;
+  color: #f1f1e7; text-shadow: 0 2px 6px #001116, 0 0 18px #001116;
+}
+#tideStory { max-width: min(26em, 49vw); }
+#tideChoices, .tideRow { display: flex; align-items: center; gap: clamp(11px,2.3vw,35px); margin-top: clamp(18px,5.5vh,65px); }
+#titleOverlay button.inlaid {
+  position: relative;
+  color: #291d0f;
+  padding: 14px clamp(20px,2.6vw,48px);
+  border-radius: 12px;
+  font: 800 clamp(16px,1.48vw,24px)/1.4 var(--song-font);
+  letter-spacing: .08em;
+  background:
+    repeating-radial-gradient(ellipse at 18% 140%,transparent 0 7px,#69421017 8px 9px,transparent 10px 15px),
+    linear-gradient(173deg,#faedca 6%, #dfb679 75%, #f9dca5);
+  box-shadow: inset 0 0 0 1px #ffebbb, inset 0 0 0 4px #73482350, inset 0 0 0 5px #fff4d091, 0 3px 0 #5a3920,0 7px 25px #0007;
+}
+#titleOverlay button.inlaid:hover { filter: brightness(1.12); }
+#titleOverlay button.understory { font-family: var(--song-font); font-size: clamp(16px,1.3vw,21px); letter-spacing: .06em; text-shadow: 0 2px 7px #000; }
+#titleOverlay button.understory::after { content: "›"; margin-inline-start: .55em; color: var(--gilt); }
+#titleRecordPill { padding: 0; border: none; background: none; margin-top: 18px; font-size: 13px; line-height: 1.7; text-shadow: 0 1px 4px #000; }
+#tideOrigin { position: absolute; left: max(7.7vw,env(safe-area-inset-left)); right: 10px; bottom: var(--bottom); font-size: 12px; color: #bbcccc; letter-spacing: .06em; line-height: 1.7; }
+.lang-en #district { font-size: clamp(15px,1.45vw,24px); letter-spacing: .2em; }
+.lang-en #tideHeading { font-size: min(6.2vw,13vh,120px); letter-spacing: -.035em; }
+.lang-en #tidePrologue, .lang-en #tideStory, .lang-en #tideSeal { letter-spacing: .01em; }
+#tideHud { pointer-events: none; background: linear-gradient(180deg, #000f18ce, transparent 17%, transparent 79%, #000e17d4); }
+#tideAir, #dossier, #tideHint { position: absolute; text-shadow: 0 1px 4px #00121a, 0 1px 12px #00131b; }
+#tideAir { left: max(env(safe-area-inset-left),var(--edge)); top: var(--top); width: clamp(104px,13vw,198px); color: #f6efd7; }
+.tank { display: flex; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+#airValue { font: 500 24px/1.3 Georgia,serif; margin-left: auto; }
+.airLine { height: 5px; margin-top: 6px; border-radius: 12px; overflow: hidden; background: #97dae142; }
+.airLine i { display: block; height: 100%; background: #a7edda; transform-origin: left; }
+#tideAir.urgent { color: #ffc092; }
+#tideAir.urgent i { background: #ffa365; }
+#dossier { left: 50%; top: var(--top); transform: translateX(-50%); text-align: center; width: min(52%, 620px); }
+#tideChapter { color: #ffdea0; letter-spacing: .18em; font: 600 13px/1.7 var(--body-font); }
+#tideGoal { display: block; font: 600 clamp(17px,1.6vw,24px)/1.65 var(--song-font); letter-spacing: .04em; text-wrap: balance; }
+#tideHint {
+  left: 50%; transform: translateX(-50%); bottom: var(--bottom); width: min(68%, 700px);
+  color: #f6ebd4; font-size: clamp(14px,1.09vw,18px); text-align: center;
+  letter-spacing: .045em; line-height: 1.75; text-wrap: balance;
+}
+#tideHud #kick {
+  position: absolute; right: max(var(--edge),env(safe-area-inset-right)); bottom: var(--bottom);
+  pointer-events: auto; width: 73px; height: 73px; border: 1px solid #ebd29991;
+  background: radial-gradient(circle at 45% 8%,#2e5e61c9,#062027ec 74%);
+  box-shadow: 0 0 0 4px #00131c80, inset 0 0 0 3px #0c3338, inset 0 0 0 4px #dfb87575;
+  border-radius: 50%; font-size: 15px; color: var(--gilt);
+}
+#tideHud #kick.rest { color: #b6cfca; border-color: #739b98; }
+#tideSettings {
+  width: min(410px,94vw); max-height: 94dvh; overflow-y: auto; margin: auto; padding: clamp(18px,3vw,34px);
+  background: linear-gradient(135deg,#183d40,#05191f); border: 1px solid #b59464; border-radius: 21px; color: #eee4cb;
+  box-shadow: inset 0 0 0 5px #102b2e, inset 0 0 0 6px #7c916a70, 0 30px 120px #020a11;
+}
+#tideSettings::backdrop { background: #010b11b0; backdrop-filter: blur(4px); }
+#tideSettings h2 { font: 700 26px/1.5 var(--song-font); color: var(--gilt); }
+#tideSettings p { font-size: 15px; line-height: 1.8; margin: 12px 0; white-space: pre-line; }
+#tideSettings .tideOption { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; border-top: 1px solid #ebdeba30; border-radius: 0; background: none; padding: 5px 0; min-height: 49px; font-size: 15px; }
+#tideSettings input { accent-color: #ddbe82; height: 40px; max-width: 55%; }
+#tideSettings input[type=checkbox] { width: 23px; }
+#tideSettings .tideRow { margin-top: 12px; flex-wrap: wrap; }
+@media (max-aspect-ratio: 1/1) {
+  #gloaming { background: linear-gradient(0deg,#031218 0%,#03161dd4 23%,#041b213d 56%,#071a2108); }
+  #tidalMenu, #tideReport { justify-content: flex-end; padding: 76px 7vw max(13vh,72px); }
+  #tideHeading { font-size: 16.6vw; }
+  .lang-en #tideHeading { font-size: 12vw; }
+  #tideStory { max-width: 100%; }
+  #tideOrigin { left: 7vw; letter-spacing: 0; right: 7vw; font-size: 11px; }
+  #dossier { width: 94%; top: calc(var(--top) + 56px); }
+  #tideHint { left: 6vw; transform: none; width: calc(100% - 122px); text-align: left; bottom: calc(var(--bottom) + 8px); }
+  #tideHud { background: linear-gradient(180deg,#00141cf0, #00141c91 14%, transparent 30%,transparent 74%,#00101ad9); }
+  #tideChoices,.tideRow { flex-wrap: wrap; gap: 6px 17px; margin-top: 22px; }
+  #tideChoices button, #titleOverlay button.inlaid { letter-spacing: .02em; padding-inline: 15px; font-size: 16px; }
+  #tideChoices #btnStart { padding: 0; }
+  #tidePrologue, #tideStory { font-size: 16px; line-height: 1.8; letter-spacing: .01em; }
+}
+@media (max-height: 540px) {
+  #titleOverlay { --bottom: 12px; --top: 9px; --edge: 14px; }
+  #tidalMenu, #tideReport { justify-content: safe center; padding-block: 18px 43px; }
+  #tideHeading { margin: .09em 0; }
+  .tide-brand img { width: 40px; }
+  #tidePrologue, #tideStory { font-size: 14px; line-height: 1.6; max-width: 64vw; }
+  #tideChoices, .tideRow { margin-top: 13px; }
+  #tideOrigin { font-size: 10px; }
+  #titleRecordPill { margin-top: 8px; }
+  #tideHud #kick { width: 55px; height: 55px; font-size: 13px; }
+  #tideHint { font-size: 13px; }
+  #tideGoal { font-size: 16px; }
+  #dossier { max-width: calc(100% - 294px); }
+  #tideChapter { font-size: 11px; }
+  #titleOverlay button.inlaid { padding-block: 10px; }
+  #tideSeal, #tideReceipt { font-size: 12px; margin: 0; }
+}
+@media (max-width: 520px) and (max-height: 640px) {
+  #tidalMenu, #tideReport { justify-content: safe flex-end; padding-bottom: 70px; }
+  #tideHeading { font-size: 14vw; }
+  .tide-brand img { width: 38px; }
+  #tideChoices, .tideRow { margin-top: 14px; }
+  #tideOrigin { bottom: 9px; }
+  #tideHud #kick { width: 62px; height: 62px; }
+  #tideHint { font-size: 13px; width: calc(100% - 112px); }
+  #tideGoal { font-size: 15px; }
+  #tideChapter { font-size: 11px; }
+}

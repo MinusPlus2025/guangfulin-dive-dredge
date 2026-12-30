@@ -12,6 +12,7 @@
   <title>广富林·沉光捕捞｜松江水下动作捕捞与肉鸽构筑</title>
   <link rel="icon" href="assets/sprites/logo_emblem.png" type="image/png" />
   <link rel="stylesheet" href="style.css?v=105&amp;rev=23e852b43b" />
+  <link rel="stylesheet" href="tide.css?v=105&amp;rev=4371fcffac" />
 </head>
 <body>
   <div id="app">
@@ -145,46 +146,67 @@
       </div>
     </div>
 
-    <!-- 电影级无框开放世界开场主画面（直接透出背后流动的广富林水下世界与松江实景！） -->
     <section id="titleOverlay" class="overlay title-cinema-overlay">
-      <button id="btnTitleLang" class="tool-btn title-lang-btn" type="button">🌐 中 / EN</button>
-      <div class="title-cinema-content">
-        <div class="title-emblem" aria-hidden="true">
-          <img src="assets/sprites/logo_emblem.png" alt="Emblem" class="title-emblem-img" />
-        </div>
-        <div class="kicker title-kicker">✦ 上海之根 · 广富林水下沉城奇谈 ✦</div>
-        <h1 class="cinema-logo">广富林 · 沉光捕捞</h1>
-        <p class="cinema-tagline">
-          <span class="title-line">秋汛退去，大仓桥下露出旧河床。</span>
-          <span class="title-line">提灯入水，追查祖父失踪的真相。</span>
-        </p>
-        <ul class="cast-strip cinema-cast" aria-label="主要人物">
-          <li class="cast-mini">
-            <img src="assets/char_linchuan.jpg" alt="" />
-            <div class="cast-caption"><strong>林川</strong><span>船匠</span></div>
-          </li>
-          <li class="cast-mini">
-            <img src="assets/char_shenbo.jpg" alt="" />
-            <div class="cast-caption"><strong>沈伯</strong><span>老舵手</span></div>
-          </li>
-          <li class="cast-mini">
-            <img src="assets/char_suwanqing.jpg" alt="" />
-            <div class="cast-caption"><strong>苏晚晴</strong><span>酒楼掌柜</span></div>
-          </li>
-          <li class="cast-mini">
-            <img src="assets/char_guqingyuan.jpg" alt="" />
-            <div class="cast-caption"><strong>顾清远</strong><span>考据学者</span></div>
-          </li>
-        </ul>
-        <div class="cinema-start-bar">
-          <div class="boat-name-row cinema-boat-pill">
-            <label for="inputBoatName">船号</label>
-            <input id="inputBoatName" type="text" maxlength="10" value="云间破浪号" placeholder="赐名你的松江船号…" />
-          </div>
-          <button id="btnStart" class="btn-cta cinema-cta" type="button">✦ 提灯入水 · 立即出航</button>
-        </div>
-        <div id="titleRecordPill" class="title-record hidden"></div>
+      <canvas id="tideSea" tabindex="-1" aria-label="广富林水下遗迹"></canvas>
+      <div id="gloaming"></div>
+      <div id="tideTools">
+        <button id="btnTitleLang" type="button">EN</button>
+        <button id="tideMute" type="button" aria-label="声音">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="mute" d="m16 9 6 6m0-6-6 6"/></svg>
+        </button>
+        <button id="tidePause" type="button" aria-label="设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M9 5v14m6-14v14"/><path class="tune" d="M3 6h6m4 0h8M3 12h10m4 0h4M3 18h3m4 0h11M9 4v4m8 2v4M6 16v4"/></svg>
+        </button>
       </div>
+      <div id="tidalMenu">
+        <div class="tide-brand">
+          <img src="assets/sprites/logo_emblem.png" alt="" width="75" height="75">
+          <span id="district">广富林</span>
+        </div>
+        <h1 id="tideHeading">沉光捕捞</h1>
+        <p id="tidePrologue"></p>
+        <div id="tideChoices">
+          <button id="tideEnter" class="inlaid" type="button" disabled>借灯夜潜</button>
+          <button id="btnStart" class="understory" type="button" disabled>四夜旧案</button>
+        </div>
+        <p id="titleRecordPill" class="hidden"></p>
+      </div>
+      <footer id="tideOrigin"></footer>
+      <aside id="tideHud" hidden>
+        <div id="tideAir">
+          <div class="tank"><span id="airLabel"></span><b id="airValue"></b><small>%</small></div>
+          <div class="airLine"><i></i></div>
+        </div>
+        <div id="dossier">
+          <span id="tideChapter"></span>
+          <b id="tideGoal" role="status"></b>
+        </div>
+        <div id="tideHint"></div>
+        <button type="button" id="kick"></button>
+      </aside>
+      <div id="tideReport" hidden>
+        <p id="tideSeal"></p>
+        <h2 id="tideEnding"></h2>
+        <p id="tideStory"></p>
+        <p id="tideReceipt"></p>
+        <div class="tideRow">
+          <button id="nextTide" class="inlaid" type="button"></button>
+          <button id="exitTide" class="understory" type="button"></button>
+        </div>
+      </div>
+      <dialog id="tideSettings" aria-labelledby="tideSetTitle">
+        <h2 id="tideSetTitle"></h2>
+        <p id="tideHelp"></p>
+        <div class="tideOption cinema-boat-pill"><label for="inputBoatName">船号</label>
+          <input id="inputBoatName" type="text" maxlength="10" value="云间破浪号">
+        </div>
+        <div class="tideOption"><label for="tideVolume"></label><input type="range" id="tideVolume" min="0" max="100" value="72"></div>
+        <div class="tideOption"><label for="tideCalm"></label><input type="checkbox" id="tideCalm"></div>
+        <div class="tideRow">
+          <button id="tideResume" class="inlaid" type="button"></button>
+          <button id="toTitle" class="understory" type="button"></button>
+        </div>
+      </dialog>
     </section>
 
     <!-- 仓城夜泊 · 实景码头漫游交互（告别表格页签！直接在明代大仓桥实景中点击人物与灯笼摊位交互） -->
@@ -437,6 +459,20 @@
       </form>
     </dialog>
 
-    <script type="module" src="js/app.js?v=105&amp;rev=332c980a1d"></script>
+    <script src="js/echo.js?v=105&amp;rev=f01f7c5c33"></script>
+    <script>
+      // Keep the same entry in Pages and the downloadable archive.
+      const loader = document.createElement('script');
+      if (location.protocol === 'file:') {
+        loader.src = 'js/offline.js';
+      } else {
+        loader.type = 'module';
+        loader.src = 'js/app.js?v=105&rev=c175f2b1bf';
+      }
+      loader.onerror = () => {
+        document.getElementById('tidePrologue').textContent = '加载失败，请刷新页面或完整解压离线包。';
+      };
+      document.body.append(loader);
+    </script>
 </body>
 </html>

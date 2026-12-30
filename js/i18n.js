@@ -134,7 +134,10 @@ export const ACT_TITLES_EN = {
   4: { title: 'Act IV · Intercept at Sheshan', loc: 'Sheshan · Star Pool Channel' },
 };
 
-let currentLang = (typeof localStorage !== 'undefined' && localStorage.getItem('gfl_lang')) || 'zh';
+let currentLang = 'zh';
+try {
+  if (localStorage.getItem('gfl_lang') === 'en') currentLang = 'en';
+} catch { /* Defaults also work in private browsing. */ }
 
 export function getLang() {
   return currentLang;
